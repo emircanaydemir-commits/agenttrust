@@ -39,6 +39,8 @@ Zincirde doğrulananlar:
 
 ## Ortam
 
+> Aşağıdaki adımlar ilk taslaktır: 10 USDC ve `--account` keystore ile yazılmıştı. Gerçek takas bunların yerine [hazır betikle](#hazır-takas-betiği) yapıldı: 5 USDC, imza MetaMask'ta `--browser` ile, keystore yok. Sonuçlar [Sonuç](#sonuç-4-ara-2026-emircan-gerçek-sepolia-işlemleri) bölümünde.
+
 ```bash
 # .env dosyası ekrana basılmadan yüklenir. Hata çıktısındaki RPC anahtarı maskelenir.
 set -a; . ~/agenttrust/.env; set +a        # RPC_URL, ME (cüzdan adresi), ACCOUNT (cast keystore adı)
@@ -105,14 +107,34 @@ cast send $ROUTER "exactInputSingle((address,address,uint24,address,uint256,uint
 cast call $WETH "balanceOf(address)(uint256)" $ME --rpc-url "$RPC_URL" 2>&1 | redact   # sonrası
 ```
 
-## Sonuç
+## Sonuç (4 Ara 2026, Emircan, gerçek Sepolia işlemleri)
+
+Takas, [`docs/scripts/t04-direct-swap.sh`](scripts/t04-direct-swap.sh) ile yeni bir test hesabından yapıldı: `0x1CBA7da7EF26fA520D78f769241A884D9a90666a`. İmzalar MetaMask'ta (`--browser`) atıldı; private key kullanılmadı. Bakiyeler faucet'lerden geldi: Google Cloud Sepolia faucet'inden 0.05 ETH, faucet.circle.com'dan 20 USDC.
 
 | | Değer |
 |---|---|
-| Approve tx | _takastan sonra doldurulacak_ |
-| Takas tx | _takastan sonra doldurulacak_ |
-| amountIn | 10 USDC |
-| amountOut | _takastan sonra doldurulacak_ |
+| Approve tx | [`0xba6a68cc…8e4c65f`](https://sepolia.etherscan.io/tx/0xba6a68cc9ef353adff4231c4326d9c910f1be142068723ad7a5ff213f8e4c65f): status 1, blok 12265369 (00:15:24 TRT), gas 137,757 |
+| Takas tx | [`0xde94e5dd…ac3b702d`](https://sepolia.etherscan.io/tx/0xde94e5dd6e22f0bb55ddf42449d6465e2b9767465834ed5e3e4ae818ac3b702d): status 1, blok 12265384 (00:18:48 TRT), gas 251,119 |
+| Rota | USDC → WETH, SwapRouter02 `exactInputSingle`, fee 500, `sqrtPriceLimitX96 = 0` |
+| amountIn | 5 USDC (`5000000`) |
+| QuoterV2 teklifi (blok 12265371) | `105629651493323` wei |
+| amountOutMinimum | `104573354978389` wei (teklif × 99/100) |
+| amountOut | **`105629651493323` wei**: teklifle birebir aynı (≈47,335 USDC/ETH test havuzu fiyatı) |
+| Bakiye (öncesi → sonrası) | USDC 20 → 15, WETH 0 → 0.000105629651493323 |
+
+Not: Bu tablodaki bakiye ve allowance değerleri takastan sonra `cast` ile zincirden ayrıca okundu.
+
+### Gözlem: genel RPC gecikmesi
+
+`ethereum-sepolia-rpc.publicnode.com`, yük dengeleyicinin arkasında birden çok düğüm çalıştırıyor. Bu yüzden bir işlemin makbuzu geldikten hemen sonraki okuma, bir blok geride kalmış bir düğüme düşebiliyor:
+- Betiğin ilk sürümü approve'dan hemen sonra allowance'ı `0` okudu ve durdu. Approve aslında başarılıydı.
+- Takastan sonra WETH bakiyesi de bir an `0` okundu.
+
+Bu yüzden betik artık şöyle çalışıyor:
+- Allowance zaten yeterliyse approve adımını atlar.
+- İşlemden sonraki okumaları birkaç kez yeniden dener.
+
+Uygulama için çıkarım: UI, takas sonrası bakiyeyi makbuzdaki event'lerden ya da makbuzun blok numarasıyla (`blockNumber`) okumalıdır; "latest" ile okumamalıdır.
 
 ## Route decision (3 Dec 2026, 22:15 TRT, Emircan)
 
