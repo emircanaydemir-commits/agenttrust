@@ -154,6 +154,14 @@ Bulgular:
 - Base Sepolia'nın public RPC'si ve basescan bu ağdan erişilemiyor. Ölçüm Alchemy üzerinden yapıldı.
 - Rota ve config değiştirilmedi. Karar ekipte.
 
+## Hazır takas betiği
+
+Bütün adımlar tek betikte toplandı: teklif, approve, kuru deneme, takas ve öncesi/sonrası bakiye. Dosya: [`docs/scripts/t04-direct-swap.sh`](scripts/t04-direct-swap.sh).
+
+Çalıştırmak için: `ENV_FILE=/path/to/.env bash docs/scripts/t04-direct-swap.sh`. Ardından tarayıcıda `http://127.0.0.1:9545` adresini açın ve MetaMask'ta iki kez onay verin.
+
+Betikte private key ya da keystore kullanılmaz; imza her zaman MetaMask'ta atılır.
+
 ## Araç notu: Foundry `--browser` cüzdanı (Uniswap ile ilgili değil)
 
 `cast send --browser` ile imzalarken sayfa `http://127.0.0.1:9545` adresinden açılmalıdır.
