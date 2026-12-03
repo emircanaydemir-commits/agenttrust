@@ -3,6 +3,7 @@ import { decide } from "~~/lib/decision/engine";
 import type { AgentName, AgentResult, Mode, ReasonCode, Vote } from "~~/lib/types";
 
 const NOW = 1_800_000_000;
+const VOTES: Vote[] = ["YES", "NO", "ABSTAIN"];
 
 function agent(name: AgentName, vote: Vote): AgentResult {
   return { agent: name, vote, metrics: {}, reasonCode: "OK", reasonFacts: [], observedAtUnixSeconds: NOW };
@@ -113,5 +114,36 @@ describe("decide: agent set validation", () => {
     const snapshot = JSON.stringify({ input, issues });
     decide(input, { mode: "manual", dataIssues: issues });
     expect(JSON.stringify({ input, issues })).toBe(snapshot);
+  });
+});
+
+describe("decide: all 27 vote combinations", () => {
+  const combos = VOTES.flatMap(m => VOTES.flatMap(r => VOTES.map(c => [m, r, c] as const)));
+
+  it("has 27 combinations", () => expect(combos).toHaveLength(27));
+
+  it.each(["manual", "autonomous"] as const)("%s mode follows the rules for every combination", mode => {
+    let proposed = 0;
+    for (const [m, r, c] of combos) {
+      const result = run(m, r, c, mode);
+      const shouldPropose = r === "YES" && c === "YES" && (mode === "manual" || m === "YES");
+      expect(result.decision, `${m}/${r}/${c}`).toBe(shouldPropose ? "PROPOSED" : "NO_TRADE");
+      expect(result.marketWarning, `${m}/${r}/${c}`).toBe(shouldPropose && m !== "YES");
+      if (!shouldPropose) expect(result.reasonCodes.length, `${m}/${r}/${c}`).toBeGreaterThan(0);
+      else expect(result.reasonCodes, `${m}/${r}/${c}`).toEqual([]);
+      if (result.decision === "PROPOSED") proposed++;
+    }
+    expect(proposed).toBe(mode === "manual" ? 3 : 1);
+    expect(combos.length - proposed).toBe(mode === "manual" ? 24 : 26);
+  });
+
+  it("any data issue turns every combination into NO_TRADE", () => {
+    for (const [m, r, c] of combos) {
+      for (const mode of ["manual", "autonomous"] as const) {
+        const result = run(m, r, c, mode, ["INVALID_DATA"]);
+        expect(result.decision).toBe("NO_TRADE");
+        expect(result.reasonCodes[0]).toBe("INVALID_DATA");
+      }
+    }
   });
 });
