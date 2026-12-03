@@ -21,8 +21,9 @@ export function cost(quote: Quote | null, conditions: UserConditions, now: numbe
     !Number.isSafeInteger(quote.quotedAtUnixSeconds) ||
     !Number.isSafeInteger(quote.quoteExpiresAtUnixSeconds) ||
     quote.quotedAtUnixSeconds > now ||
-    ![amountInUsdc6, maxUsdcPerEthX6, quote.quoteOutWethWei, quote.quotedUsdcPerEthX6, quote.amountInUsdc6]
-      .every(value => /^\d+$/.test(value)) ||
+    ![amountInUsdc6, maxUsdcPerEthX6, quote.quoteOutWethWei, quote.quotedUsdcPerEthX6, quote.amountInUsdc6].every(
+      value => /^\d+$/.test(value),
+    ) ||
     !Number.isInteger(maxSlippageBps) ||
     maxSlippageBps < 0 ||
     maxSlippageBps > MAX_SLIPPAGE_BPS
