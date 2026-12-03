@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Address, formatUnits, isAddress, zeroAddress } from "viem";
 import { useAccount, useChainId, usePublicClient, useReadContract } from "wagmi";
 import { ApprovalSummary } from "~~/components/agenttrust/ApprovalSummary";
@@ -84,6 +84,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   const [simState, setSimState] = useState<SimulationState>("idle");
   const [simError, setSimError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const preflightRunIdRef = useRef(0);
 
   const contractBuyParams = useMemo(() => {
     if (!buyParams) return null;
@@ -98,6 +99,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   }, [buyParams]);
 
   const runPreflightGuards = useCallback(async () => {
+    const runId = ++preflightRunIdRef.current;
+
     if (
       !isConnected ||
       !accountAddress ||
@@ -121,6 +124,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     setPreviewError(null);
 
     const preview = await verifyPreview(buyParams, minOuts);
+    if (preflightRunIdRef.current !== runId) return;
     if (!preview.matches) {
       setPreviewError(preview.error ?? "On-chain previewMinOut does not match the approval summary.");
       setSimState("rejected");
@@ -135,8 +139,10 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
         functionName: "executeBuy",
         args: [contractBuyParams],
       });
+      if (preflightRunIdRef.current !== runId) return;
       setSimState("ready");
     } catch (err) {
+      if (preflightRunIdRef.current !== runId) return;
       setSimError(`Simulation rejected: ${formatContractError(err)}`);
       setSimState("rejected");
     }
@@ -164,6 +170,9 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   useEffect(() => {
     if (tradeResult?.status === "CONFIRMED") return;
     void runPreflightGuards();
+    return () => {
+      preflightRunIdRef.current += 1;
+    };
   }, [runPreflightGuards, tradeResult?.status]);
 
   if (analysis.decision.decision !== "PROPOSED" || !buyParams || !minOuts) {
