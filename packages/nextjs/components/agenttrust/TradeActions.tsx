@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, isAddress, zeroAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { ApprovalSummary } from "~~/components/agenttrust/ApprovalSummary";
+import { DecisionReceipt } from "~~/components/agenttrust/DecisionReceipt";
+import { TxStatus } from "~~/components/agenttrust/TxStatus";
 import { RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
 import { useExecuteBuy } from "~~/hooks/agenttrust/useExecuteBuy";
 import { useUsdcAllowance } from "~~/hooks/agenttrust/useUsdcAllowance";
-import { USDC_DECIMALS } from "~~/lib/constants";
+import { USDC_DECIMALS, WETH_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
 import type { AnalysisResult } from "~~/lib/types";
 import { contracts } from "~~/utils/scaffold-eth/contract";
@@ -38,6 +40,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     approveTxHash,
     error: allowanceError,
     approve,
+    refetchAllowance,
   } = useUsdcAllowance({
     amountIn: buyParams?.amountIn,
     usdcAddress: explicitUsdc,
@@ -50,6 +53,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     isExecuting,
     isPreviewVerified,
     previewMismatch,
+    txHash,
+    tradeResult,
     error: executeError,
     verifyPreview,
     executeBuy,
@@ -135,8 +140,9 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   }, [analysis.analysisId, accountAddress, activeChainId, resetExecute]);
 
   useEffect(() => {
+    if (tradeResult?.status === "CONFIRMED") return;
     void runPreflightGuards();
-  }, [runPreflightGuards]);
+  }, [runPreflightGuards, tradeResult?.status]);
 
   if (analysis.decision.decision !== "PROPOSED" || !buyParams || !minOuts) {
     return (
@@ -157,7 +163,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     isPreviewVerified &&
     !previewMismatch &&
     simState === "ready" &&
-    !isExecuting;
+    !isExecuting &&
+    tradeResult?.status !== "CONFIRMED";
 
   const signButtonLabel =
     executeStep === "previewing"
@@ -170,7 +177,19 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
             ? "Waiting for confirmation..."
             : simState === "checking"
               ? "Checking previewMinOut & simulation..."
-              : "Sign trade";
+              : tradeResult?.status === "CONFIRMED"
+                ? "Trade confirmed"
+                : "Sign trade";
+
+  const handleExecuteBuy = async () => {
+    const res = await executeBuy(buyParams, minOuts);
+    if (res.status === "CONFIRMED") {
+      await refetchAllowance();
+    }
+  };
+
+  const displayTxResult =
+    executeStep === "pending_receipt" && txHash ? { status: "SUBMITTED" as const, txHash } : tradeResult;
 
   return (
     <div className="flex flex-col gap-4">
@@ -219,27 +238,40 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
                     type="button"
                     className="btn btn-primary"
                     disabled={!canSign}
-                    onClick={() => void executeBuy(buyParams, minOuts)}
+                    onClick={() => void handleExecuteBuy()}
                   >
                     {signButtonLabel}
                   </button>
 
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    disabled={simState === "checking" || isExecuting}
-                    onClick={() => void runPreflightGuards()}
-                  >
-                    Re-check simulation
-                  </button>
+                  {tradeResult?.status !== "CONFIRMED" && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      disabled={simState === "checking" || isExecuting}
+                      onClick={() => void runPreflightGuards()}
+                    >
+                      Re-check simulation
+                    </button>
+                  )}
                 </>
               )}
             </div>
           )}
 
-          {isConnected && hasEnoughAllowance && isPreviewVerified && !previewMismatch && simState === "ready" && (
-            <p role="status" className="m-0 text-xs text-success">
-              On-chain previewMinOut matches approval summary and simulateContract succeeded.
+          {isConnected &&
+            hasEnoughAllowance &&
+            isPreviewVerified &&
+            !previewMismatch &&
+            simState === "ready" &&
+            tradeResult?.status !== "CONFIRMED" && (
+              <p role="status" className="m-0 text-xs text-success">
+                On-chain previewMinOut matches approval summary and simulateContract succeeded.
+              </p>
+            )}
+
+          {tradeResult?.status === "CONFIRMED" && tradeResult.amountOutWethWei && (
+            <p role="status" className="m-0 text-sm font-medium text-success tabular-nums">
+              Received {formatUnits(BigInt(tradeResult.amountOutWethWei), WETH_DECIMALS)} WETH
             </p>
           )}
 
@@ -274,6 +306,12 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
           )}
         </div>
       </section>
+
+      {displayTxResult && <TxStatus result={displayTxResult} chain={chain} simulated={false} />}
+
+      {tradeResult && (
+        <DecisionReceipt analysis={analysis} txHash={tradeResult.txHash} chain={chain} simulated={false} />
+      )}
     </div>
   );
 }
