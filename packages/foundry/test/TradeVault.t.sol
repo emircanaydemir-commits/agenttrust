@@ -39,10 +39,10 @@ contract TradeVaultTest is Test {
     function _defaultParams(bytes32 requestId) internal view returns (ITradeVault.BuyParams memory) {
         return ITradeVault.BuyParams({
             requestId: requestId,
-            amountIn: 100 * 1e6,
-            maxUsdcPerEthX6: 3_200_000_000,
-            quoteOut: 32_000_000_000_000_000,
-            maxSlippageBps: 100,
+            amountIn: 100 * 1e6, // 100 USDC
+            maxUsdcPerEthX6: 3_200_000_000, // 3,200 USDC / ETH -> floor = 31_250_000_000_000_000 wei
+            quoteOut: 32_000_000_000_000_000, // 0.032 WETH
+            maxSlippageBps: 100, // 1% -> userApproved = 31_680_000_000_000_000 wei (effective)
             deadline: block.timestamp + 90
         });
     }
@@ -108,5 +108,94 @@ contract TradeVaultTest is Test {
         vm.expectRevert(ITradeVault.RequestAlreadyExecuted.selector);
         vm.prank(alice);
         vault.executeBuy(p);
+    }
+
+    // 5. Another user cannot spend Alice's funds
+    function test_ExecuteBuy_CannotSpendAnotherUsersFunds() public {
+        ITradeVault.BuyParams memory p = _defaultParams(keccak256("req-bob"));
+        (,, uint256 effective) = vault.previewMinOut(p);
+        router.setFixedAmountOut(effective);
+
+        uint256 aliceUsdcBefore = usdc.balanceOf(alice);
+
+        // Bob has 0 USDC and 0 allowance; vault pulls strictly from msg.sender (bob)
+        vm.expectRevert();
+        vm.prank(bob);
+        vault.executeBuy(p);
+
+        assertEq(usdc.balanceOf(alice), aliceUsdcBefore);
+        assertFalse(vault.executed(alice, p.requestId));
+        assertFalse(vault.executed(bob, p.requestId));
+    }
+
+    // 6. Pause blocks executeBuy; non-owner cannot pause/unpause
+    function test_PauseAndUnpause_OnlyOwner_BlocksExecuteBuy() public {
+        ITradeVault.BuyParams memory p = _defaultParams(keccak256("req-pause"));
+        (,, uint256 effective) = vault.previewMinOut(p);
+        router.setFixedAmountOut(effective);
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, bob));
+        vm.prank(bob);
+        vault.pause();
+
+        vm.prank(owner);
+        vault.pause();
+
+        vm.expectRevert(Pausable.EnforcedPause.selector);
+        vm.prank(alice);
+        vault.executeBuy(p);
+
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, bob));
+        vm.prank(bob);
+        vault.unpause();
+
+        vm.prank(owner);
+        vault.unpause();
+
+        vm.prank(alice);
+        uint256 out = vault.executeBuy(p);
+        assertEq(out, effective);
+    }
+
+    // 7. Router allowance is 0 and vault holds 0 USDC & 0 WETH after swap
+    function test_ExecuteBuy_ZeroRouterAllowanceAndZeroVaultBalanceAfterSwap() public {
+        ITradeVault.BuyParams memory p = _defaultParams(keccak256("req-clean"));
+        (,, uint256 effective) = vault.previewMinOut(p);
+        router.setFixedAmountOut(effective);
+
+        vm.prank(alice);
+        vault.executeBuy(p);
+
+        assertEq(usdc.allowance(address(vault), address(router)), 0);
+        assertEq(usdc.balanceOf(address(vault)), 0);
+        assertEq(weth.balanceOf(address(vault)), 0);
+    }
+
+    // 8. Slippage > 500 BPS -> SlippageTooHigh
+    function test_RevertWhen_SlippageTooHigh() public {
+        ITradeVault.BuyParams memory p = _defaultParams(keccak256("req-slip"));
+        p.maxSlippageBps = 501;
+
+        vm.expectRevert(ITradeVault.SlippageTooHigh.selector);
+        vm.prank(alice);
+        vault.executeBuy(p);
+    }
+
+    // Extra boundary checks: amount bounds and Phase 2 NOT_IMPLEMENTED stubs
+    function test_RevertWhen_InvalidAmountOrAutonomousStub() public {
+        ITradeVault.BuyParams memory pZero = _defaultParams(keccak256("req-zero"));
+        pZero.amountIn = 0;
+        vm.expectRevert(ITradeVault.InvalidAmount.selector);
+        vm.prank(alice);
+        vault.executeBuy(pZero);
+
+        ITradeVault.BuyParams memory pOver = _defaultParams(keccak256("req-over"));
+        pOver.amountIn = vault.MAX_AMOUNT_IN() + 1;
+        vm.expectRevert(ITradeVault.InvalidAmount.selector);
+        vm.prank(alice);
+        vault.executeBuy(pOver);
+
+        vm.expectRevert("NOT_IMPLEMENTED");
+        vault.revokeAgent();
     }
 }
