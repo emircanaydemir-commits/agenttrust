@@ -114,6 +114,20 @@ cast call $WETH "balanceOf(address)(uint256)" $ME --rpc-url "$RPC_URL" 2>&1 | re
 | amountIn | 10 USDC |
 | amountOut | _takastan sonra doldurulacak_ |
 
+## Route decision (3 Dec 2026, 22:15 TRT, Emircan)
+
+**We stay on Ethereum Sepolia · Uniswap v3 · USDC/WETH · fee 500.** `lib/uniswap/config.ts` does not change.
+
+Why:
+- It is the deepest USDC/WETH pool on any candidate testnet: ≈54M USDC / ≈100 WETH (see the table below).
+- The addresses are verified on-chain and come from official sources.
+- Cuma's TradeVault fork test (T13) passes on this route.
+- Base Sepolia fee 3000 is closer to the market price (≈3,640 USDC/ETH) but much shallower. From our network it is reachable only through Alchemy.
+
+Demo rule:
+- **The testnet pool price is ≈47k USDC/ETH. In the demo, the max price is set from the quote.**
+- The UI shows the market price (CoinGecko) and the test pool price as two separately labelled values. It never mixes them.
+
 ## Test ağı havuz fiyatı ölçümü (3 Ara 2026, ~21:45 TRT, salt okuma)
 
 Her satır, QuoterV2 `quoteExactInputSingle` ile alınan 5 USDC → WETH teklifidir. Fiyat şöyle hesaplanır: `5e18 / quote` = USDC/ETH.
