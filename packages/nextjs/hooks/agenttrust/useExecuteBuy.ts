@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { BaseError, ContractFunctionRevertedError, parseEventLogs } from "viem";
+import { parseEventLogs } from "viem";
 import { useAccount, useChainId, usePublicClient, useWriteContract } from "wagmi";
+import { formatContractError, isUserRejectedError } from "~~/lib/contract-errors";
 import { BuyParams, MinOuts, TradeResult } from "~~/lib/types";
 import { contracts } from "~~/utils/scaffold-eth/contract";
 
@@ -31,30 +32,6 @@ function toContractBuyParams(p: BuyParams) {
     maxSlippageBps: p.maxSlippageBps,
     deadline: BigInt(p.deadline),
   } as const;
-}
-
-function isWalletRejected(err: unknown): boolean {
-  if (err instanceof BaseError) {
-    const rejected = err.walk(
-      e =>
-        (e as { name?: string; code?: number })?.name === "UserRejectedRequestError" ||
-        (e as { code?: number })?.code === 4001,
-    );
-    if (rejected) return true;
-  }
-  const msg = err instanceof Error ? err.message : String(err);
-  return /user rejected|user denied|rejected the request/i.test(msg);
-}
-
-function extractFallbackError(err: unknown): string {
-  if (err instanceof BaseError) {
-    const revertErr = err.walk(e => e instanceof ContractFunctionRevertedError);
-    if (revertErr instanceof ContractFunctionRevertedError && revertErr.data?.errorName) {
-      return revertErr.data.errorName;
-    }
-    return err.shortMessage || err.message;
-  }
-  return err instanceof Error ? err.message : "Transaction failed.";
 }
 
 /**
@@ -121,7 +98,7 @@ export function useExecuteBuy(params: UseExecuteBuyParams = {}) {
         };
       } catch (err) {
         setIsPreviewVerified(false);
-        return { matches: false, error: extractFallbackError(err) };
+        return { matches: false, error: formatContractError(err) };
       }
     },
     [publicClient, tradeVault],
@@ -180,7 +157,7 @@ export function useExecuteBuy(params: UseExecuteBuyParams = {}) {
           simulatedOut = sim.result;
         }
       } catch (err) {
-        const reason = `Simulation rejected: ${extractFallbackError(err)}`;
+        const reason = `Simulation rejected: ${formatContractError(err)}`;
         const res: TradeResult = { status: "CONTRACT_REVERTED", revertReason: reason };
         setError(reason);
         setTradeResult(res);
@@ -236,7 +213,7 @@ export function useExecuteBuy(params: UseExecuteBuyParams = {}) {
         setStep("done");
         return res;
       } catch (err) {
-        if (isWalletRejected(err)) {
+        if (isUserRejectedError(err)) {
           const msg = "Transaction signature was rejected in your wallet.";
           const res: TradeResult = { status: "USER_REJECTED", revertReason: msg };
           setError(msg);
@@ -244,7 +221,7 @@ export function useExecuteBuy(params: UseExecuteBuyParams = {}) {
           setStep("done");
           return res;
         }
-        const reason = extractFallbackError(err);
+        const reason = formatContractError(err);
         const res: TradeResult = { status: "CONTRACT_REVERTED", revertReason: reason };
         setError(reason);
         setTradeResult(res);

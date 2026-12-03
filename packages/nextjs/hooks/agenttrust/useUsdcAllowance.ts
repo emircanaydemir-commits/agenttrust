@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { Address, BaseError, erc20Abi } from "viem";
+import { Address, erc20Abi } from "viem";
 import { useAccount, useChainId, usePublicClient, useReadContract, useWriteContract } from "wagmi";
+import { formatContractError, isUserRejectedError } from "~~/lib/contract-errors";
 import { contracts } from "~~/utils/scaffold-eth/contract";
 
 export interface UseUsdcAllowanceParams {
@@ -30,19 +31,6 @@ function toBigIntSafe(value?: string | bigint | null): bigint {
   } catch {
     return 0n;
   }
-}
-
-function isWalletRejection(err: unknown): boolean {
-  if (err instanceof BaseError) {
-    const rejected = err.walk(
-      e =>
-        (e as { name?: string; code?: number })?.name === "UserRejectedRequestError" ||
-        (e as { code?: number })?.code === 4001,
-    );
-    if (rejected) return true;
-  }
-  const msg = err instanceof Error ? err.message : String(err);
-  return /user rejected|user denied|rejected the request/i.test(msg);
 }
 
 /**
@@ -151,12 +139,12 @@ export function useUsdcAllowance(params: UseUsdcAllowanceParams = {}) {
 
         return { approved: true, txHash: hash };
       } catch (err) {
-        if (isWalletRejection(err)) {
+        if (isUserRejectedError(err)) {
           const msg = "USDC approval was rejected in your wallet.";
           setError(msg);
           return { approved: false, userRejected: true, error: msg };
         }
-        const msg = err instanceof Error ? err.message : "Failed to approve USDC spending.";
+        const msg = formatContractError(err);
         setError(msg);
         return { approved: false, error: msg };
       } finally {
