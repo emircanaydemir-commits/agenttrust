@@ -8,7 +8,7 @@ import { TradeVault } from "../contracts/TradeVault.sol";
 
 /// @notice Deploys MockUSDC, MockWETH, MockSwapRouter, and TradeVault for local Anvil development.
 contract DeployLocal is ScaffoldETHDeploy {
-    uint24 public constant LOCAL_POOL_FEE = 3000;
+    uint24 public constant LOCAL_POOL_FEE = 500;
     uint256 public constant INITIAL_MOCK_USDC = 10_000 * 1e6;
     uint256 public constant INITIAL_ROUTER_WETH = 100 ether;
     address public constant ANVIL_DEFAULT_USER = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
