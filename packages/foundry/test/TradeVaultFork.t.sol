@@ -71,7 +71,7 @@ contract TradeVaultForkTest is Test {
     }
 
     function _fundSepoliaUsdc(address to, uint256 amount) internal {
-        // First try deal(); if FiatTokenV2 proxy layout rejects it, mint via masterMinter on the fork.
+        // Circle FiatTokenV2 is a proxy, so deal() cannot set USDC balances; fund gas ETH and mint USDC via masterMinter prank (fork test only).
         try vm.deal(to, 1 ether) { } catch { }
         address masterMinter = IFiatTokenV2(SEPOLIA_USDC).masterMinter();
         address minter = makeAddr("forkUsdcMinter");
