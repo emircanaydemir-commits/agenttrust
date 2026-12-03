@@ -2,6 +2,7 @@
 pragma solidity ^0.8.19;
 
 import "./DeployHelpers.s.sol";
+import { DeployLocal } from "./DeployLocal.s.sol";
 
 /**
  * @notice Main deployment script for all contracts
@@ -11,6 +12,9 @@ import "./DeployHelpers.s.sol";
  */
 contract DeployScript is ScaffoldETHDeploy {
     function run() external {
-        // Add AgentTrust deployments here (e.g. DeployLocal / DeployTradeVault)
+        if (block.chainid == 31337) {
+            DeployLocal deployLocal = new DeployLocal();
+            deployLocal.run();
+        }
     }
 }
