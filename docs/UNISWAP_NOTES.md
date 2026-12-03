@@ -114,6 +114,38 @@ cast call $WETH "balanceOf(address)(uint256)" $ME --rpc-url "$RPC_URL" 2>&1 | re
 | amountIn | 10 USDC |
 | amountOut | _takastan sonra doldurulacak_ |
 
+## Test ağı havuz fiyatı ölçümü (3 Ara 2026, ~21:45 TRT, salt okuma)
+
+Her satır, QuoterV2 `quoteExactInputSingle` ile alınan 5 USDC → WETH teklifidir. Fiyat şöyle hesaplanır: `5e18 / quote` = USDC/ETH.
+
+| Ağ | Fee | Havuz | liquidity | Havuzdaki USDC | Havuzdaki WETH | 5 USDC teklifi (wei) | USDC/ETH |
+|---|---|---|---|---|---|---|---|
+| Ethereum Sepolia | 100 | `0xFeEd501c2B21D315F04946F85fC6416B640240b5` | 1050133313994299 | 525,338 | 3.405 | 105770909167938 | ≈47,272 |
+| Ethereum Sepolia | **500** | `0x3289680dD4d6C10bb19b899729cda5eEF58AEfF1` | 17658344508324515 | 54,185,033 | 100.729 | 105722226776051 | ≈47,294 |
+| Ethereum Sepolia | 3000 | `0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50` | 8797499961326878 | 3,861,586 | 54.666 | 105666818155730 | ≈47,319 |
+| Ethereum Sepolia | 10000 | `0x6418EEC70f50913ff0d756B48d32Ce7C02b47C47` | 438501240155333006 | 38,310,998 | 1056.502 | 104218877165321 | ≈47,976 |
+| Base Sepolia | 100 | `0x57183717A087d2fe3Ad890873877244c3B96156c` | 4748642415531 | 155 | 0.044 | 1913127885441954 | ≈2,614 |
+| Base Sepolia | 500 | `0x94bfc0574FF48E92cE43d495376C477B1d0EEeC0` | 644235258608 | 475 | 0.030 | 1291060375091416 | ≈3,873 |
+| Base Sepolia | 3000 | `0x46880b404CD35c165EDdefF7421019F8dD25F4Ad` | 534737616339652 | 22,710 | 7.755 | 1374510045289539 | ≈3,638 |
+| Base Sepolia | 10000 | `0x4664755562152EDDa3a3073850FB62835451926a` | 57734017049 | 13 | 0.020 | 523166226417528 | ≈9,557 |
+| Unichain Sepolia | 100 | `0xE87b0A6C6611119deCF5C4e9203E1c46F561BdAE` | 253859995200226 | 44,138 | 3.698 | 166166462861347 | ≈30,090 |
+| Unichain Sepolia | 500 | `0xBeAD5792bB6C299AB11Eaa425aC3fE11ebA47b3B` | 17229229830758 | 3,545 | 2.578 | 165728616886051 | ≈30,170 |
+| Unichain Sepolia | 3000 | `0x8F463126bBEA80A10DF9Bf6FF5455B6B0292B34e` | 66007880398556 | 14,044 | 12.504 | 165027764636496 | ≈30,298 |
+| Unichain Sepolia | 10000 | `0xa88bF2bF5583b386B19E73D1a26A5Ab0Fa90f12D` | 1136080307623021 | 198,709 | 42.448 | 189052146574638 | ≈26,448 |
+
+Bulgular:
+- Seçilen rotada (Sepolia, fee 500) fiyat ≈47,300 USDC/ETH. Bu, piyasa fiyatının yaklaşık 30 katı.
+- Kullanıcı gerçekçi bir maksimum fiyat girerse (ör. 3,200) `priceFloor` teklifin çok üstünde kalır ve Cost ajanı her seferinde veto eder.
+- Piyasaya en yakın rota Base Sepolia fee 3000 (≈3,640). Havuzda yaklaşık 22.7k USDC ve 7.75 WETH var; küçük demo tutarları için yeterli.
+- Base Sepolia'nın public RPC'si ve basescan bu ağdan erişilemiyor. Ölçüm Alchemy üzerinden yapıldı.
+- Rota ve config değiştirilmedi. Karar ekipte.
+
+## Araç notu: Foundry `--browser` cüzdanı (Uniswap ile ilgili değil)
+
+`cast send --browser` ile imzalarken sayfa `http://127.0.0.1:9545` adresinden açılmalıdır.
+Sayfa `localhost:9545`'ten açılırsa, API çağrıları `127.0.0.1:9545`'e gittiği için CORS hatası alır ve sayfa "Session ended" gösterir.
+Bağlantı belirli bir süre içinde kurulmazsa `cast` "Wallet connection timeout" verir ve hiçbir işlem gönderilmez.
+
 ## TradeVault için çıkarımlar (T11, T13)
 
 - `ISwapRouter02.exactInputSingle` struct'ı 7 alanlıdır ve `deadline` içermez. TradeVault deadline'ı kendisi kontrol etmelidir; bu, CLAUDE.md'deki 5. kuralın gereğidir.
