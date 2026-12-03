@@ -12,6 +12,13 @@ import type { AgentName, AgentResult, DecisionResult, Mode, ReasonCode } from "~
  */
 
 const AGENT_NAMES: readonly AgentName[] = ["market", "risk", "cost"];
+const DATA_ISSUE_CODES: readonly ReasonCode[] = [
+  "MARKET_DATA_UNAVAILABLE",
+  "STALE_MARKET_DATA",
+  "QUOTE_UNAVAILABLE",
+  "STALE_QUOTE",
+  "INVALID_DATA",
+];
 
 export interface DecideOptions {
   mode: Mode;
@@ -22,11 +29,13 @@ export function decide(agents: AgentResult[], opts: DecideOptions): DecisionResu
   const list = Array.isArray(agents) ? agents : [];
   const reasonCodes: ReasonCode[] = [];
   const add = (code: ReasonCode) => {
-    if (code !== "OK" && !reasonCodes.includes(code)) reasonCodes.push(code);
+    if (!reasonCodes.includes(code)) reasonCodes.push(code);
   };
 
   // 0. Data and quote validity is decided here: positive votes never override a data issue.
-  for (const issue of Array.isArray(opts?.dataIssues) ? opts.dataIssues : []) add(issue);
+  //    A malformed issue list ("OK", an unknown code, not an array) is itself a data problem -> INVALID_DATA.
+  if (!Array.isArray(opts?.dataIssues)) add("INVALID_DATA");
+  else for (const issue of opts.dataIssues) add(DATA_ISSUE_CODES.includes(issue) ? issue : "INVALID_DATA");
 
   // 1. Exactly three agents, one of each name.
   const byName = new Map<AgentName, AgentResult>();

@@ -99,13 +99,30 @@ describe("decide: agent set validation", () => {
     expect(result).toMatchObject({ decision: "NO_TRADE", reasonCodes: ["RISK_VETO"] });
   });
 
-  it("ignores OK and duplicate entries in dataIssues", () => {
+  it("deduplicates repeated data issues", () => {
     const result = decide(agents("YES", "YES", "YES"), {
       mode: "manual",
-      dataIssues: ["OK", "STALE_QUOTE", "STALE_QUOTE"],
+      dataIssues: ["STALE_QUOTE", "STALE_QUOTE"],
     });
     expect(result).toMatchObject({ decision: "NO_TRADE", reasonCodes: ["STALE_QUOTE"] });
-    expect(decide(agents("YES", "YES", "YES"), { mode: "manual", dataIssues: ["OK"] }).decision).toBe("PROPOSED");
+  });
+
+  it("treats a malformed data issue list as INVALID_DATA (when in doubt, NO_TRADE)", () => {
+    const allYes = agents("YES", "YES", "YES");
+    expect(decide(allYes, { mode: "manual", dataIssues: ["OK"] })).toMatchObject({
+      decision: "NO_TRADE",
+      reasonCodes: ["INVALID_DATA"],
+    });
+    expect(decide(allYes, { mode: "manual", dataIssues: ["RISK_VETO"] })).toMatchObject({
+      decision: "NO_TRADE",
+      reasonCodes: ["INVALID_DATA"],
+    });
+    expect(decide(allYes, { mode: "manual", dataIssues: ["OK", "STALE_QUOTE"] }).reasonCodes).toEqual([
+      "INVALID_DATA",
+      "STALE_QUOTE",
+    ]);
+    const notArray = { mode: "manual", dataIssues: undefined } as unknown as Parameters<typeof decide>[1];
+    expect(decide(allYes, notArray)).toMatchObject({ decision: "NO_TRADE", reasonCodes: ["INVALID_DATA"] });
   });
 
   it("does not mutate its input", () => {
