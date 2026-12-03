@@ -12,7 +12,7 @@ export PATH="$HOME/.foundry/bin:$PATH"
 ENV_FILE="${ENV_FILE:-$HOME/agenttrust/.env}"
 set -a; . "$ENV_FILE"; set +a
 LOG="${LOG:-/tmp/t04-swap.log}"; : > "$LOG"
-redact() { stdbuf -oL sed -E 's#(/v2/|/v3/)[^/ "]+#\1***#g'; }
+redact() { sed -E 's#(/v2/|/v3/)[^/ "]+#\1***#g'; }
 say() { echo "$*" | redact | tee -a $LOG; }
 lc() { echo "$1" | tr 'A-F' 'a-f'; }
 
@@ -57,8 +57,13 @@ send() {  # $1 = label, rest = cast send args; checks signer == ME
 }
 
 say "=== 2) APPROVE 5 USDC -> SwapRouter02 0x3bFA...e48E  (SIMDI http://127.0.0.1:9545 ac)"
-send APPROVE $USDC "approve(address,uint256)" $ROUTER $AMOUNT_IN
-ALW=$(cast call $USDC 'allowance(address,address)(uint256)' $ME $ROUTER --rpc-url "$RPC_URL" 2>/dev/null | awk '{print $1}')
+# Public RPCs can lag a block behind the receipt, so post-tx reads are retried.
+alw() { cast call $USDC 'allowance(address,address)(uint256)' $ME $ROUTER --rpc-url "$RPC_URL" 2>/dev/null | awk '{print $1}'; }
+ALW=$(alw)
+if [ "${ALW:-0}" -ge $AMOUNT_IN ] 2>/dev/null; then say "allowance zaten $ALW - approve atlandi"; else
+  send APPROVE $USDC "approve(address,uint256)" $ROUTER $AMOUNT_IN
+  for i in 1 2 3 4 5 6; do ALW=$(alw); [ "${ALW:-0}" -ge $AMOUNT_IN ] 2>/dev/null && break; sleep 5; done
+fi
 say "allowance: $ALW"
 [ "${ALW:-0}" -ge $AMOUNT_IN ] || { say "allowance yetersiz - DUR"; exit 1; }
 
@@ -72,7 +77,10 @@ say "=== 4) TAKAS exactInputSingle (MetaMask'ta 2. onay)"
 send SWAP $ROUTER "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))" \
   "($USDC,$WETH,$FEE,$ME,$AMOUNT_IN,$MIN_OUT,0)"
 
-WETH1=$(cast call $WETH 'balanceOf(address)(uint256)' $ME --rpc-url "$RPC_URL" 2>/dev/null | awk '{print $1}')
+for i in 1 2 3 4 5 6; do
+  WETH1=$(cast call $WETH 'balanceOf(address)(uint256)' $ME --rpc-url "$RPC_URL" 2>/dev/null | awk '{print $1}')
+  [ "${WETH1:-0}" -gt "${WETH0:-0}" ] 2>/dev/null && break; sleep 5
+done
 USDC1=$(cast call $USDC 'balanceOf(address)(uint256)' $ME --rpc-url "$RPC_URL" 2>/dev/null | awk '{print $1}')
 say "=== SONRASI  USDC=$USDC1  WETH: $WETH0 -> $WETH1  (alinan: $((WETH1 - WETH0)) wei)"
 say "=== BITTI"
