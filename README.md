@@ -84,7 +84,16 @@ For the sample swap the max price was set 2% above the fresh quote, and TradeVau
 
 ## Uniswap integration
 
-The planned testnet route is Ethereum Sepolia, Uniswap v3, USDC/WETH, fee tier 500.
+The testnet route is Ethereum Sepolia, Uniswap v3, USDC/WETH, fee tier 500 (0.05%).
+QuoterV2 returns the quote using `quoteExactInputSingle` and SwapRouter02 executes the swap using
+`exactInputSingle`. For verified contract addresses, see [Uniswap notes](docs/UNISWAP_NOTES.md).
+
+Example direct swap of 5 USDC for 105629651493323 wei WETH on Sepolia:
+[USDC approval](https://sepolia.etherscan.io/tx/0xba6a68cc9ef353adff4231c4326d9c910f1be142068723ad7a5ff213f8e4c65f) and
+[swap](https://sepolia.etherscan.io/tx/0xde94e5dd6e22f0bb55ddf42449d6465e2b9767465834ed5e3e4ae818ac3b702d).
+The Sepolia test pool quoted approximately 47,000 USDC per ETH. That reflects testnet liquidity and
+can differ substantially from the market price.
+
 _Links to the exact contracts and lines of code will be added here._
 
 ## Team

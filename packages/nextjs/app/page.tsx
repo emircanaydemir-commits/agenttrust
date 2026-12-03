@@ -5,6 +5,7 @@ import { AgentCard } from "~~/components/agenttrust/AgentCard";
 import { ConditionsForm } from "~~/components/agenttrust/ConditionsForm";
 import { DecisionPanel } from "~~/components/agenttrust/DecisionPanel";
 import { PricePanel } from "~~/components/agenttrust/PricePanel";
+import { TradeActions } from "~~/components/agenttrust/TradeActions";
 import { analysisFixtures, analysisScenarios, defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
 import type { UserConditions } from "~~/lib/types";
@@ -61,11 +62,7 @@ const Home = () => {
         onAcknowledge={setAcknowledged}
         onContinue={() => setContinued(true)}
       />
-      {continued && (
-        <p role="status" className="alert alert-info">
-          Analysis accepted. Signing will be available in the transaction flow.
-        </p>
-      )}
+      {continued && <TradeActions analysis={result} />}
     </div>
   );
 };
