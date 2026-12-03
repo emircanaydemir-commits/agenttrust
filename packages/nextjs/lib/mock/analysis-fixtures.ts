@@ -47,7 +47,7 @@ export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now
       reasonFacts: [
         `24-hour change was ${marketChange} BPS. Allowed absolute change is ${MARKET_MAX_ABS_CHANGE_24H_BPS} BPS.`,
       ],
-      metrics: { "24h change (BPS)": marketChange, "Limit (BPS)": MARKET_MAX_ABS_CHANGE_24H_BPS },
+      metrics: { change24hBps: marketChange, limitBps: MARKET_MAX_ABS_CHANGE_24H_BPS },
       observedAtUnixSeconds: now,
     },
     {
@@ -55,7 +55,7 @@ export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now
       vote: riskVeto ? "NO" : "YES",
       reasonCode: riskVeto ? "RISK_VETO" : "OK",
       reasonFacts: [`The 24-hour range is ${range} BPS. The selected profile allows up to ${riskLimit} BPS.`],
-      metrics: { "24h range (BPS)": range, "Profile limit (BPS)": riskLimit },
+      metrics: { range24hBps: range.toString(), limitBps: riskLimit },
       observedAtUnixSeconds: now,
     },
     {
@@ -65,7 +65,13 @@ export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now
       reasonFacts: [
         costVeto ? "The simulated quote fails the price limit." : "The simulated quote satisfies the price limit.",
       ],
-      metrics: { "Quoted price (X6)": quotedPrice.toString(), "Price limit (X6)": conditions.maxUsdcPerEthX6 },
+      metrics: {
+        quotedUsdcPerEthX6: quotedPrice.toString(),
+        maxUsdcPerEthX6: conditions.maxUsdcPerEthX6,
+        quoteOutWethWei: quoteOut.toString(),
+        priceFloorMinOutWethWei: minOuts.priceFloorMinOutWethWei,
+        userApprovedMinOutWethWei: minOuts.userApprovedMinOutWethWei,
+      },
       observedAtUnixSeconds: now,
     },
   ];
