@@ -1,9 +1,6 @@
+import { MAX_SLIPPAGE_BPS } from "~~/lib/constants";
+import { priceFloorMinOut, quotedUsdcPerEthX6, userApprovedMinOut } from "~~/lib/pricing/math";
 import type { AgentResult, Quote, UserConditions } from "~~/lib/types";
-
-// Use the shared pricing helper once T07 provides it.
-function ceilDiv(numerator: bigint, denominator: bigint): bigint {
-  return (numerator + denominator - 1n) / denominator;
-}
 
 export function cost(quote: Quote | null, conditions: UserConditions, now: number): AgentResult {
   const { amountInUsdc6, maxUsdcPerEthX6, maxSlippageBps } = conditions;
@@ -28,7 +25,7 @@ export function cost(quote: Quote | null, conditions: UserConditions, now: numbe
       .every(value => /^\d+$/.test(value)) ||
     !Number.isInteger(maxSlippageBps) ||
     maxSlippageBps < 0 ||
-    maxSlippageBps > 500
+    maxSlippageBps > MAX_SLIPPAGE_BPS
   ) {
     return { ...base, reasonCode: "INVALID_DATA", reasonFacts: ["Invalid quote or user conditions"] };
   }
@@ -45,8 +42,17 @@ export function cost(quote: Quote | null, conditions: UserConditions, now: numbe
   ) {
     return { ...base, reasonCode: "INVALID_DATA", reasonFacts: ["Invalid quote amounts or price"] };
   }
-  const priceFloor = ceilDiv(amountIn * 10n ** 18n, maxPrice);
-  const userApproved = ceilDiv(quoteOut * BigInt(10_000 - maxSlippageBps), 10_000n);
+  let priceFloor: bigint;
+  let userApproved: bigint;
+  try {
+    if (quotedPrice !== quotedUsdcPerEthX6(amountIn, quoteOut)) {
+      return { ...base, reasonCode: "INVALID_DATA", reasonFacts: ["Quoted price does not match the quoted output"] };
+    }
+    priceFloor = priceFloorMinOut(amountIn, maxPrice);
+    userApproved = userApprovedMinOut(quoteOut, maxSlippageBps);
+  } catch {
+    return { ...base, reasonCode: "INVALID_DATA", reasonFacts: ["Quote amounts exceed supported price math limits"] };
+  }
   const acceptable = quotedPrice <= maxPrice && quoteOut >= priceFloor;
   return {
     ...base,

@@ -91,7 +91,12 @@ describe("cost", () => {
     expect(cost({ ...quote, quotedUsdcPerEthX6: "3000000001" }, conditions, now).vote).toBe("NO");
   });
   it("vetoes an output one wei below the floor", () => {
-    expect(cost({ ...quote, quoteOutWethWei: "6666666666666666" }, conditions, now).vote).toBe("NO");
+    const belowFloor = { ...quote, quoteOutWethWei: "6666666666666666", quotedUsdcPerEthX6: "3000000001" };
+    expect(cost(belowFloor, conditions, now)).toMatchObject({ vote: "NO", reasonCode: "COST_VETO" });
+  });
+  it("rejects a quoted price inconsistent with the quoted output", () => {
+    const inconsistent = { ...quote, quotedUsdcPerEthX6: "2999999999" };
+    expect(cost(inconsistent, conditions, now)).toMatchObject({ vote: "NO", reasonCode: "INVALID_DATA" });
   });
   it("rejects a zero price limit or mismatched input amount", () => {
     expect(cost(quote, { ...conditions, maxUsdcPerEthX6: "0" }, now).reasonCode).toBe("INVALID_DATA");
