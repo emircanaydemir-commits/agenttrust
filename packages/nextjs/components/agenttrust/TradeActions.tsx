@@ -213,7 +213,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
-              {needsApproval && (
+              {needsApproval && tradeResult?.status !== "CONFIRMED" && (
                 <button
                   type="button"
                   className="btn btn-primary"
