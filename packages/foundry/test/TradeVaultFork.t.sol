@@ -136,4 +136,46 @@ contract TradeVaultForkTest is Test {
             IERC20(SEPOLIA_USDC).allowance(address(vault), SEPOLIA_SWAP_ROUTER_02), 0, "router allowance not reset"
         );
     }
+
+    function test_Fork_RevertWhen_PriceFloorAbovePoolQuote() public {
+        if (!forkActive) vm.skip(true);
+
+        (uint256 quoteOut,,,) = IQuoterV2(SEPOLIA_QUOTER_V2)
+            .quoteExactInputSingle(
+                IQuoterV2.QuoteExactInputSingleParams({
+                    tokenIn: SEPOLIA_USDC,
+                    tokenOut: SEPOLIA_WETH,
+                    amountIn: TEST_AMOUNT_IN,
+                    fee: POOL_FEE,
+                    sqrtPriceLimitX96: 0
+                })
+            );
+
+        // Realistic mainnet-like limit (3,000 USDC/ETH) is far below Sepolia pool rate (~47,293 USDC/ETH),
+        // so on-chain priceFloor >> quoteOut and the real SwapRouter02 swap must revert.
+        uint256 strictMaxUsdcPerEthX6 = 3_000_000_000;
+        ITradeVault.BuyParams memory p = ITradeVault.BuyParams({
+            requestId: keccak256("sepolia-fork-pricefloor-revert"),
+            amountIn: TEST_AMOUNT_IN,
+            maxUsdcPerEthX6: strictMaxUsdcPerEthX6,
+            quoteOut: quoteOut,
+            maxSlippageBps: 100,
+            deadline: block.timestamp + 90
+        });
+
+        (uint256 priceFloor,, uint256 effectiveMinOut) = vault.previewMinOut(p);
+        assertGt(priceFloor, quoteOut, "expected priceFloor above pool quote");
+        assertEq(effectiveMinOut, priceFloor);
+
+        uint256 usdcBefore = IERC20(SEPOLIA_USDC).balanceOf(user);
+        uint256 wethBefore = IERC20(SEPOLIA_WETH).balanceOf(user);
+
+        vm.expectRevert(bytes("Too little received"));
+        vm.prank(user);
+        vault.executeBuy(p);
+
+        assertEq(IERC20(SEPOLIA_USDC).balanceOf(user), usdcBefore, "USDC should remain intact");
+        assertEq(IERC20(SEPOLIA_WETH).balanceOf(user), wethBefore, "WETH should remain unchanged");
+        assertFalse(vault.executed(user, p.requestId), "requestId should remain unexecuted");
+    }
 }
