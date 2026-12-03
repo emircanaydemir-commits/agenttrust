@@ -11,8 +11,10 @@ import { nowUnixSeconds } from "~~/lib/time";
 export const MOCK_QUOTE_PRICE_USDC_PER_ETH_X6 = 1_600_000_000n; // 1,600 USDC per ETH
 const MOCK_CHAIN_ID = 31337;
 const MOCK_POOL_FEE = 500;
-const MOCK_USDC = "0x0000000000000000000000000000000000000001" as const;
-const MOCK_WETH = "0x0000000000000000000000000000000000000002" as const;
+// Zero address = "no real token": TradeActions then takes USDC from TradeVault.USDC() (MockUSDC on 31337)
+// instead of rejecting the quote as a token mismatch. Same convention as lib/mock/analysis-fixtures.ts.
+const MOCK_USDC = "0x0000000000000000000000000000000000000000" as const;
+const MOCK_WETH = "0x0000000000000000000000000000000000000000" as const;
 
 export function createMockQuoteProvider(
   priceX6: bigint = MOCK_QUOTE_PRICE_USDC_PER_ETH_X6,

@@ -155,6 +155,8 @@ describe("mock quote provider", () => {
     const quote = await createMockQuoteProvider(undefined, () => NOW).getQuote(100_000_000n);
     expect(quote.quoteId.startsWith("mock-")).toBe(true);
     expect(quote.chainId).toBe(31337);
+    // zero-address tokens so TradeActions reads USDC from TradeVault.USDC() instead of flagging a mismatch
+    expect(quote.tokenIn).toBe("0x0000000000000000000000000000000000000000");
     expect(quote.quoteOutWethWei).toBe("62500000000000000"); // 100 USDC / 1600
     expect(quote.quotedUsdcPerEthX6).toBe("1600000000");
     expect(quote.quoteExpiresAtUnixSeconds).toBe(NOW + 90);
