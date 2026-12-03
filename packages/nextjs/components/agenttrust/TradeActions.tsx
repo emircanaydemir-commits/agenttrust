@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatUnits, isAddress, zeroAddress } from "viem";
-import { useAccount, useChainId, usePublicClient } from "wagmi";
+import { Address, formatUnits, isAddress, zeroAddress } from "viem";
+import { useAccount, useChainId, usePublicClient, useReadContract } from "wagmi";
 import { ApprovalSummary } from "~~/components/agenttrust/ApprovalSummary";
 import { DecisionReceipt } from "~~/components/agenttrust/DecisionReceipt";
 import { TxStatus } from "~~/components/agenttrust/TxStatus";
@@ -25,10 +25,30 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   const buyParams = analysis.buyParams;
   const minOuts = analysis.minOuts;
 
-  const explicitUsdc =
-    analysis.quote?.tokenIn && isAddress(analysis.quote.tokenIn) && analysis.quote.tokenIn !== zeroAddress
-      ? analysis.quote.tokenIn
+  const tradeVault = contracts?.[activeChainId]?.TradeVault;
+
+  const { data: rawVaultUsdc, isLoading: isLoadingVaultUsdc } = useReadContract({
+    address: tradeVault?.address,
+    abi: tradeVault?.abi,
+    functionName: "USDC",
+    chainId: activeChainId,
+    query: {
+      enabled: Boolean(tradeVault?.address),
+    },
+  });
+
+  const vaultUsdcAddress: Address | undefined =
+    typeof rawVaultUsdc === "string" && isAddress(rawVaultUsdc) && rawVaultUsdc !== zeroAddress
+      ? (rawVaultUsdc as Address)
       : undefined;
+
+  const quoteTokenIn = analysis.quote?.tokenIn;
+  const quoteTokenMismatch = Boolean(
+    vaultUsdcAddress &&
+    quoteTokenIn &&
+    quoteTokenIn !== zeroAddress &&
+    quoteTokenIn.toLowerCase() !== vaultUsdcAddress.toLowerCase(),
+  );
 
   const {
     allowance,
@@ -43,7 +63,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     refetchAllowance,
   } = useUsdcAllowance({
     amountIn: buyParams?.amountIn,
-    usdcAddress: explicitUsdc,
+    usdcAddress: vaultUsdcAddress,
     chainId: activeChainId,
   });
 
@@ -65,8 +85,6 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   const [simError, setSimError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const tradeVault = contracts?.[activeChainId]?.TradeVault;
-
   const contractBuyParams = useMemo(() => {
     if (!buyParams) return null;
     return {
@@ -83,6 +101,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     if (
       !isConnected ||
       !accountAddress ||
+      !vaultUsdcAddress ||
+      quoteTokenMismatch ||
       !hasEnoughAllowance ||
       !buyParams ||
       !minOuts ||
@@ -123,6 +143,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   }, [
     isConnected,
     accountAddress,
+    vaultUsdcAddress,
+    quoteTokenMismatch,
     hasEnoughAllowance,
     buyParams,
     minOuts,
@@ -153,11 +175,16 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   }
 
   const networkName = chain?.name ?? (activeChainId === 31337 ? "Anvil Localhost (31337)" : `Chain ${activeChainId}`);
-  const isMockAnalysis = analysis.market?.source === "mock" || analysis.quote?.poolFee === 0;
+  const isMockAnalysis =
+    analysis.market?.source === "mock" ||
+    analysis.quote?.poolFee === 0 ||
+    Boolean(analysis.quote?.quoteId?.startsWith("mock-"));
   const formattedAmount = formatUnits(BigInt(buyParams.amountIn), USDC_DECIMALS);
 
   const canSign =
     isConnected &&
+    Boolean(vaultUsdcAddress) &&
+    !quoteTokenMismatch &&
     hasEnoughAllowance &&
     Boolean(tradeVaultAddress) &&
     isPreviewVerified &&
@@ -199,7 +226,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
         <div className="card-body gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="card-title">Execute trade</h2>
-            {isConnected && allowance !== undefined && (
+            {isConnected && vaultUsdcAddress && allowance !== undefined && (
               <span className="text-sm text-base-content/70 tabular-nums">
                 Current USDC allowance: {formatUnits(allowance, USDC_DECIMALS)} USDC
               </span>
@@ -217,18 +244,27 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={isLoadingAllowance || isApproving || isWaitingReceipt}
+                  disabled={
+                    !vaultUsdcAddress ||
+                    isLoadingVaultUsdc ||
+                    quoteTokenMismatch ||
+                    isLoadingAllowance ||
+                    isApproving ||
+                    isWaitingReceipt
+                  }
                   onClick={() => void approve()}
                 >
-                  {isApproving
-                    ? "Confirm approval in wallet..."
-                    : isWaitingReceipt
-                      ? "Waiting for approval receipt..."
-                      : `Approve ${formattedAmount} USDC`}
+                  {isLoadingVaultUsdc
+                    ? "Loading vault USDC..."
+                    : isApproving
+                      ? "Confirm approval in wallet..."
+                      : isWaitingReceipt
+                        ? "Waiting for approval receipt..."
+                        : `Approve ${formattedAmount} USDC`}
                 </button>
               )}
 
-              {hasEnoughAllowance && (
+              {Boolean(vaultUsdcAddress) && hasEnoughAllowance && (
                 <>
                   <span role="status" className="badge badge-success">
                     USDC allowance ready ({formattedAmount} USDC)
@@ -247,7 +283,7 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      disabled={simState === "checking" || isExecuting}
+                      disabled={quoteTokenMismatch || simState === "checking" || isExecuting}
                       onClick={() => void runPreflightGuards()}
                     >
                       Re-check simulation
@@ -258,7 +294,15 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
             </div>
           )}
 
+          {quoteTokenMismatch && (
+            <p role="alert" className="alert alert-error py-2 text-sm">
+              Quote token does not match the vault&apos;s USDC
+            </p>
+          )}
+
           {isConnected &&
+            Boolean(vaultUsdcAddress) &&
+            !quoteTokenMismatch &&
             hasEnoughAllowance &&
             isPreviewVerified &&
             !previewMismatch &&
