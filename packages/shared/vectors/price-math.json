@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "description": "Shared PriceMath test vectors for Solidity (PriceMath.t.sol) and TypeScript (price-math.test.ts). All numeric values are base-10 strings for bigint compatibility.",
+  "ceilDivCases": [
+    {
+      "name": "zero_numerator",
+      "a": "0",
+      "b": "10000",
+      "expected": "0"
+    },
+    {
+      "name": "exact_division",
+      "a": "10000",
+      "b": "100",
+      "expected": "100"
+    },
+    {
+      "name": "remainder_one",
+      "a": "10001",
+      "b": "100",
+      "expected": "101"
+    },
+    {
+      "name": "numerator_smaller_than_denominator",
+      "a": "1",
+      "b": "3000000000",
+      "expected": "1"
+    },
+    {
+      "name": "exact_one_less_than_multiple",
+      "a": "29999",
+      "b": "10000",
+      "expected": "3"
+    },
+    {
+      "name": "large_1e18_product",
+      "a": "20000000000000000000000000",
+      "b": "3000000000",
+      "expected": "6666666666666667"
+    }
+  ],
+  "cases": [
+    {
+      "name": "arch_example_20_usdc_price_floor_wins",
+      "amountIn": "20000000",
+      "maxUsdcPerEthX6": "3000000000",
+      "quoteOut": "6700000000000000",
+      "maxSlippageBps": "100",
+      "priceFloorMinOut": "6666666666666667",
+      "userApprovedMinOut": "6633000000000000",
+      "effectiveMinOut": "6666666666666667",
+      "quotedUsdcPerEthX6": "2985074627"
+    },
+    {
+      "name": "normal_100_usdc_user_approved_wins",
+      "amountIn": "100000000",
+      "maxUsdcPerEthX6": "3200000000",
+      "quoteOut": "32000000000000000",
+      "maxSlippageBps": "50",
+      "priceFloorMinOut": "31250000000000000",
+      "userApprovedMinOut": "31840000000000000",
+      "effectiveMinOut": "31840000000000000",
+      "quotedUsdcPerEthX6": "3125000000"
+    },
+    {
+      "name": "zero_slippage_0_bps",
+      "amountIn": "100000000",
+      "maxUsdcPerEthX6": "3200000000",
+      "quoteOut": "31500000000000000",
+      "maxSlippageBps": "0",
+      "priceFloorMinOut": "31250000000000000",
+      "userApprovedMinOut": "31500000000000000",
+      "effectiveMinOut": "31500000000000000",
+      "quotedUsdcPerEthX6": "3174603175"
+    },
+    {
+      "name": "max_slippage_500_bps_floor_protects",
+      "amountIn": "100000000",
+      "maxUsdcPerEthX6": "3200000000",
+      "quoteOut": "31500000000000000",
+      "maxSlippageBps": "500",
+      "priceFloorMinOut": "31250000000000000",
+      "userApprovedMinOut": "29925000000000000",
+      "effectiveMinOut": "31250000000000000",
+      "quotedUsdcPerEthX6": "3174603175"
+    },
+    {
+      "name": "exact_tie_floor_equals_user_approved",
+      "amountIn": "30000000",
+      "maxUsdcPerEthX6": "3000000000",
+      "quoteOut": "10000000000000000",
+      "maxSlippageBps": "0",
+      "priceFloorMinOut": "10000000000000000",
+      "userApprovedMinOut": "10000000000000000",
+      "effectiveMinOut": "10000000000000000",
+      "quotedUsdcPerEthX6": "3000000000"
+    },
+    {
+      "name": "rounding_user_approved_non_divisible",
+      "amountIn": "50000000",
+      "maxUsdcPerEthX6": "3500000000",
+      "quoteOut": "14500000000000003",
+      "maxSlippageBps": "123",
+      "priceFloorMinOut": "14285714285714286",
+      "userApprovedMinOut": "14321650000000003",
+      "effectiveMinOut": "14321650000000003",
+      "quotedUsdcPerEthX6": "3448275863"
+    },
+    {
+      "name": "rounding_price_floor_and_quoted_price",
+      "amountIn": "33333333",
+      "maxUsdcPerEthX6": "3123456789",
+      "quoteOut": "10700000000000001",
+      "maxSlippageBps": "75",
+      "priceFloorMinOut": "10671936656012436",
+      "userApprovedMinOut": "10619750000000001",
+      "effectiveMinOut": "10671936656012436",
+      "quotedUsdcPerEthX6": "3115264767"
+    },
+    {
+      "name": "max_demo_amount_1000_usdc",
+      "amountIn": "1000000000",
+      "maxUsdcPerEthX6": "3250000000",
+      "quoteOut": "310000000000000000",
+      "maxSlippageBps": "250",
+      "priceFloorMinOut": "307692307692307693",
+      "userApprovedMinOut": "302250000000000000",
+      "effectiveMinOut": "307692307692307693",
+      "quotedUsdcPerEthX6": "3225806452"
+    },
+    {
+      "name": "min_amount_1_micro_usdc",
+      "amountIn": "1",
+      "maxUsdcPerEthX6": "3000000000",
+      "quoteOut": "333333334",
+      "maxSlippageBps": "500",
+      "priceFloorMinOut": "333333334",
+      "userApprovedMinOut": "316666668",
+      "effectiveMinOut": "333333334",
+      "quotedUsdcPerEthX6": "2999999995"
+    },
+    {
+      "name": "tight_slippage_1_bps_high_eth_price",
+      "amountIn": "250000000",
+      "maxUsdcPerEthX6": "4500000000",
+      "quoteOut": "56000000000000000",
+      "maxSlippageBps": "1",
+      "priceFloorMinOut": "55555555555555556",
+      "userApprovedMinOut": "55994400000000000",
+      "effectiveMinOut": "55994400000000000",
+      "quotedUsdcPerEthX6": "4464285715"
+    },
+    {
+      "name": "quote_worse_than_max_price_floor_higher",
+      "amountIn": "100000000",
+      "maxUsdcPerEthX6": "3000000000",
+      "quoteOut": "32000000000000000",
+      "maxSlippageBps": "500",
+      "priceFloorMinOut": "33333333333333334",
+      "userApprovedMinOut": "30400000000000000",
+      "effectiveMinOut": "33333333333333334",
+      "quotedUsdcPerEthX6": "3125000000"
+    },
+    {
+      "name": "exact_divisibility_clean_numbers",
+      "amountIn": "320000000",
+      "maxUsdcPerEthX6": "3200000000",
+      "quoteOut": "100000000000000000",
+      "maxSlippageBps": "100",
+      "priceFloorMinOut": "100000000000000000",
+      "userApprovedMinOut": "99000000000000000",
+      "effectiveMinOut": "100000000000000000",
+      "quotedUsdcPerEthX6": "3200000000"
+    }
+  ]
+}
