@@ -21,3 +21,11 @@ node_modules
 
 # cli
 dist
+
+# AgentTrust: secrets, local data, foundry artifacts
+.env
+.env.*
+!.env.example
+.data/
+broadcast/
+cache/
