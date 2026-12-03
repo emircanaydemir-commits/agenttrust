@@ -39,8 +39,8 @@ contract TradeVault is ITradeVault, SwapRouter02Adapter, Ownable2Step, Pausable,
     }
 
     /// @inheritdoc ITradeVault
-    function executeBuy(BuyParams calldata) external pure override returns (uint256) {
-        revert("NOT_IMPLEMENTED");
+    function executeBuy(BuyParams calldata p) external override returns (uint256 amountOut) {
+        return _execute(msg.sender, p, false);
     }
 
     /// @inheritdoc ITradeVault
@@ -84,5 +84,32 @@ contract TradeVault is ITradeVault, SwapRouter02Adapter, Ownable2Step, Pausable,
         priceFloor = PriceMath.priceFloorMinOut(p.amountIn, p.maxUsdcPerEthX6);
         userApproved = PriceMath.userApprovedMinOut(p.quoteOut, p.maxSlippageBps);
         effective = PriceMath.effectiveMinOut(priceFloor, userApproved);
+    }
+
+    function _execute(address user, BuyParams calldata p, bool autonomous)
+        internal
+        nonReentrant
+        whenNotPaused
+        returns (uint256 received)
+    {
+        if (block.timestamp > p.deadline) revert DeadlineExpired();
+        if (p.amountIn == 0 || p.amountIn > MAX_AMOUNT_IN) revert InvalidAmount();
+
+        (,, uint256 effective) = _computeMinOuts(p);
+
+        if (_executed[user][p.requestId]) revert RequestAlreadyExecuted();
+        _executed[user][p.requestId] = true;
+
+        uint256 wethBefore = WETH.balanceOf(user);
+
+        USDC.safeTransferFrom(user, address(this), p.amountIn);
+        USDC.forceApprove(address(ROUTER), p.amountIn);
+        _swapExactInput(p.amountIn, effective, user);
+        USDC.forceApprove(address(ROUTER), 0);
+
+        received = WETH.balanceOf(user) - wethBefore;
+        if (received < effective) revert InsufficientOutput(received, effective);
+
+        emit SwapExecuted(user, p.requestId, p.amountIn, received, effective, autonomous);
     }
 }
