@@ -1,7 +1,7 @@
 import { BaseError, ContractFunctionRevertedError, formatEther } from "viem";
 
 /**
- * User-friendly English messages for ITradeVault, adapter, OpenZeppelin, and ERC-20 errors.
+ * User-friendly English messages for ITradeVault, SwapRouter02, adapter, OpenZeppelin, and ERC-20 errors.
  */
 export const CONTRACT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   DeadlineExpired: "The transaction deadline has expired. Please run a fresh analysis before signing.",
@@ -21,6 +21,10 @@ export const CONTRACT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ERC20InsufficientAllowance: "USDC spending allowance is insufficient. Please approve the trade amount first.",
   ERC20InsufficientBalance: "Insufficient USDC balance in your wallet for this trade.",
   SafeERC20FailedOperation: "Token transfer or approval failed inside TradeVault.",
+  // Uniswap SwapRouter02 revert strings
+  "Too little received":
+    "Uniswap pool price moved beyond your price floor or slippage tolerance (Too little received). Please run a fresh analysis.",
+  STF: "USDC transfer failed inside SwapRouter02 (STF). Please verify your USDC balance and allowance.",
 };
 
 /**
@@ -39,20 +43,48 @@ export function isUserRejectedError(error: unknown): boolean {
   return /user rejected|user denied|rejected the request/i.test(msg);
 }
 
+function matchRevertReasonText(text: string): string | undefined {
+  if (text.includes("Too little received")) {
+    return "Too little received";
+  }
+  if (/\bSTF\b/.test(text)) {
+    return "STF";
+  }
+  return undefined;
+}
+
 /**
- * Extracts a Solidity custom error name if present in a viem error chain or error message.
+ * Extracts a Solidity custom error name or known SwapRouter02 revert string if present.
  */
 export function extractContractErrorName(error: unknown): string | undefined {
   if (error instanceof BaseError) {
     const revertError = error.walk(err => err instanceof ContractFunctionRevertedError);
-    if (revertError instanceof ContractFunctionRevertedError && revertError.data?.errorName) {
-      return revertError.data.errorName;
+    if (revertError instanceof ContractFunctionRevertedError) {
+      if (revertError.reason) {
+        const matched = matchRevertReasonText(revertError.reason);
+        if (matched) return matched;
+      }
+      if (revertError.data?.errorName) {
+        if (
+          revertError.data.errorName === "Error" &&
+          Array.isArray(revertError.data.args) &&
+          typeof revertError.data.args[0] === "string"
+        ) {
+          const matched = matchRevertReasonText(revertError.data.args[0]);
+          if (matched) return matched;
+        }
+        return revertError.data.errorName;
+      }
     }
   }
 
   const msg = error instanceof Error ? error.message : String(error);
+  const matchedRouterReason = matchRevertReasonText(msg);
+  if (matchedRouterReason) {
+    return matchedRouterReason;
+  }
   for (const errorName of Object.keys(CONTRACT_ERROR_MESSAGES)) {
-    if (msg.includes(errorName)) {
+    if (errorName !== "Too little received" && errorName !== "STF" && msg.includes(errorName)) {
       return errorName;
     }
   }
@@ -69,18 +101,32 @@ export function formatContractError(error: unknown): string {
 
   if (error instanceof BaseError) {
     const revertError = error.walk(err => err instanceof ContractFunctionRevertedError);
-    if (revertError instanceof ContractFunctionRevertedError && revertError.data) {
-      const { errorName, args } = revertError.data;
-      if (errorName === "InsufficientOutput" && Array.isArray(args) && args.length >= 2) {
-        const received = typeof args[0] === "bigint" ? formatEther(args[0]) : String(args[0]);
-        const required = typeof args[1] === "bigint" ? formatEther(args[1]) : String(args[1]);
-        return `Actual WETH output (${received} WETH) was below your minimum required (${required} WETH), so the trade was reverted.`;
+    if (revertError instanceof ContractFunctionRevertedError) {
+      if (revertError.reason) {
+        const matched = matchRevertReasonText(revertError.reason);
+        if (matched && CONTRACT_ERROR_MESSAGES[matched]) {
+          return CONTRACT_ERROR_MESSAGES[matched];
+        }
       }
-      if (errorName && CONTRACT_ERROR_MESSAGES[errorName]) {
-        return CONTRACT_ERROR_MESSAGES[errorName];
-      }
-      if (errorName) {
-        return `Contract reverted with error: ${errorName}.`;
+      if (revertError.data) {
+        const { errorName, args } = revertError.data;
+        if (errorName === "InsufficientOutput" && Array.isArray(args) && args.length >= 2) {
+          const received = typeof args[0] === "bigint" ? formatEther(args[0]) : String(args[0]);
+          const required = typeof args[1] === "bigint" ? formatEther(args[1]) : String(args[1]);
+          return `Actual WETH output (${received} WETH) was below your minimum required (${required} WETH), so the trade was reverted.`;
+        }
+        if (errorName === "Error" && Array.isArray(args) && typeof args[0] === "string") {
+          const matched = matchRevertReasonText(args[0]);
+          if (matched && CONTRACT_ERROR_MESSAGES[matched]) {
+            return CONTRACT_ERROR_MESSAGES[matched];
+          }
+        }
+        if (errorName && CONTRACT_ERROR_MESSAGES[errorName]) {
+          return CONTRACT_ERROR_MESSAGES[errorName];
+        }
+        if (errorName) {
+          return `Contract reverted with error: ${errorName}.`;
+        }
       }
     }
   }
