@@ -1,17 +1,24 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatUnits, isAddress, zeroAddress } from "viem";
-import { useAccount, useChainId } from "wagmi";
+import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { ApprovalSummary } from "~~/components/agenttrust/ApprovalSummary";
 import { RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
+import { useExecuteBuy } from "~~/hooks/agenttrust/useExecuteBuy";
 import { useUsdcAllowance } from "~~/hooks/agenttrust/useUsdcAllowance";
 import { USDC_DECIMALS } from "~~/lib/constants";
+import { formatContractError } from "~~/lib/contract-errors";
 import type { AnalysisResult } from "~~/lib/types";
+import { contracts } from "~~/utils/scaffold-eth/contract";
+
+type SimulationState = "idle" | "checking" | "ready" | "rejected";
 
 export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
-  const { isConnected, chain } = useAccount();
+  const { address: accountAddress, isConnected, chain } = useAccount();
   const connectedChainId = useChainId();
   const activeChainId = chain?.id ?? connectedChainId;
+  const publicClient = usePublicClient({ chainId: activeChainId });
 
   const buyParams = analysis.buyParams;
   const minOuts = analysis.minOuts;
@@ -37,6 +44,100 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     chainId: activeChainId,
   });
 
+  const {
+    tradeVaultAddress,
+    step: executeStep,
+    isExecuting,
+    isPreviewVerified,
+    previewMismatch,
+    error: executeError,
+    verifyPreview,
+    executeBuy,
+    reset: resetExecute,
+  } = useExecuteBuy({ chainId: activeChainId });
+
+  const [simState, setSimState] = useState<SimulationState>("idle");
+  const [simError, setSimError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const tradeVault = contracts?.[activeChainId]?.TradeVault;
+
+  const contractBuyParams = useMemo(() => {
+    if (!buyParams) return null;
+    return {
+      requestId: buyParams.requestId,
+      amountIn: BigInt(buyParams.amountIn),
+      maxUsdcPerEthX6: BigInt(buyParams.maxUsdcPerEthX6),
+      quoteOut: BigInt(buyParams.quoteOut),
+      maxSlippageBps: buyParams.maxSlippageBps,
+      deadline: BigInt(buyParams.deadline),
+    } as const;
+  }, [buyParams]);
+
+  const runPreflightGuards = useCallback(async () => {
+    if (
+      !isConnected ||
+      !accountAddress ||
+      !hasEnoughAllowance ||
+      !buyParams ||
+      !minOuts ||
+      !contractBuyParams ||
+      !publicClient ||
+      !tradeVault
+    ) {
+      setSimState("idle");
+      setSimError(null);
+      setPreviewError(null);
+      return;
+    }
+
+    setSimState("checking");
+    setSimError(null);
+    setPreviewError(null);
+
+    const preview = await verifyPreview(buyParams, minOuts);
+    if (!preview.matches) {
+      setPreviewError(preview.error ?? "On-chain previewMinOut does not match the approval summary.");
+      setSimState("rejected");
+      return;
+    }
+
+    try {
+      await publicClient.simulateContract({
+        account: accountAddress,
+        address: tradeVault.address,
+        abi: tradeVault.abi,
+        functionName: "executeBuy",
+        args: [contractBuyParams],
+      });
+      setSimState("ready");
+    } catch (err) {
+      setSimError(`Simulation rejected: ${formatContractError(err)}`);
+      setSimState("rejected");
+    }
+  }, [
+    isConnected,
+    accountAddress,
+    hasEnoughAllowance,
+    buyParams,
+    minOuts,
+    contractBuyParams,
+    publicClient,
+    tradeVault,
+    verifyPreview,
+  ]);
+
+  useEffect(() => {
+    resetExecute();
+    setSimState("idle");
+    setSimError(null);
+    setPreviewError(null);
+  }, [analysis.analysisId, accountAddress, activeChainId, resetExecute]);
+
+  useEffect(() => {
+    void runPreflightGuards();
+  }, [runPreflightGuards]);
+
   if (analysis.decision.decision !== "PROPOSED" || !buyParams || !minOuts) {
     return (
       <p role="status" className="alert alert-warning">
@@ -48,6 +149,28 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   const networkName = chain?.name ?? (activeChainId === 31337 ? "Anvil Localhost (31337)" : `Chain ${activeChainId}`);
   const isMockAnalysis = analysis.market?.source === "mock" || analysis.quote?.poolFee === 0;
   const formattedAmount = formatUnits(BigInt(buyParams.amountIn), USDC_DECIMALS);
+
+  const canSign =
+    isConnected &&
+    hasEnoughAllowance &&
+    Boolean(tradeVaultAddress) &&
+    isPreviewVerified &&
+    !previewMismatch &&
+    simState === "ready" &&
+    !isExecuting;
+
+  const signButtonLabel =
+    executeStep === "previewing"
+      ? "Verifying previewMinOut..."
+      : executeStep === "simulating"
+        ? "Simulating swap..."
+        : executeStep === "awaiting_signature"
+          ? "Confirm swap in wallet..."
+          : executeStep === "pending_receipt"
+            ? "Waiting for confirmation..."
+            : simState === "checking"
+              ? "Checking previewMinOut & simulation..."
+              : "Sign trade";
 
   return (
     <div className="flex flex-col gap-4">
@@ -87,11 +210,37 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
               )}
 
               {hasEnoughAllowance && (
-                <span role="status" className="badge badge-success">
-                  USDC allowance ready ({formattedAmount} USDC)
-                </span>
+                <>
+                  <span role="status" className="badge badge-success">
+                    USDC allowance ready ({formattedAmount} USDC)
+                  </span>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!canSign}
+                    onClick={() => void executeBuy(buyParams, minOuts)}
+                  >
+                    {signButtonLabel}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={simState === "checking" || isExecuting}
+                    onClick={() => void runPreflightGuards()}
+                  >
+                    Re-check simulation
+                  </button>
+                </>
               )}
             </div>
+          )}
+
+          {isConnected && hasEnoughAllowance && isPreviewVerified && !previewMismatch && simState === "ready" && (
+            <p role="status" className="m-0 text-xs text-success">
+              On-chain previewMinOut matches approval summary and simulateContract succeeded.
+            </p>
           )}
 
           {approveTxHash && (
@@ -103,6 +252,24 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
           {allowanceError && (
             <p role="alert" className="alert alert-error py-2 text-sm">
               {allowanceError}
+            </p>
+          )}
+
+          {previewError && (
+            <p role="alert" className="alert alert-error py-2 text-sm">
+              {previewError}
+            </p>
+          )}
+
+          {simError && (
+            <p role="alert" className="alert alert-error py-2 text-sm">
+              {simError}
+            </p>
+          )}
+
+          {executeError && executeError !== simError && (
+            <p role="alert" className="alert alert-error py-2 text-sm">
+              {executeError}
             </p>
           )}
         </div>
