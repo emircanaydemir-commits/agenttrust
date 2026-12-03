@@ -70,7 +70,17 @@ during the event. The first commit is the unmodified Scaffold-ETH 2 template (De
 ## Deployed contracts
 
 `yarn deploy` deploys the local TradeVault, mock USDC, mock WETH, and mock router to Anvil.
-_Testnet deployment addresses and sample transactions will be added after verification._
+
+**Ethereum Sepolia** (Uniswap v3 route: USDC → WETH, fee 500, SwapRouter02):
+
+| | |
+|---|---|
+| TradeVault (verified source) | [`0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1`](https://sepolia.etherscan.io/address/0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1#code) |
+| Deploy script | [`packages/foundry/script/DeployTradeVault.s.sol`](packages/foundry/script/DeployTradeVault.s.sol) |
+| Sample swap through TradeVault | [`executeBuy` tx](https://sepolia.etherscan.io/tx/0xab3a1f7ca7faa30a4b0bf98f1c1307c98526a0877509a47f4c504eb091bc4d1a): 5 USDC → 0.000105629376618897 WETH; on-chain minimum 0.000104573082852709 WETH (quote − 1%) |
+
+The Sepolia test pool prices ETH at about 47,000 USDC. That is a testnet value, not the market price.
+For the sample swap the max price was set 2% above the fresh quote, and TradeVault checked the price floor, slippage, deadline and request ID on-chain.
 
 ## Uniswap integration
 
