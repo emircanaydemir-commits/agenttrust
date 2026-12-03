@@ -46,6 +46,8 @@ We also prepared, without writing project code:
   pool liquidity and QuoterV2 quotes, checked with read-only calls only (no transactions sent).
 - Draft `cast` CLI command notes (quote / approve / swap). These were not committed; they became
   `docs/UNISWAP_NOTES.md` after kickoff.
+- Rough AgentTrust logo drafts (PNG, first draft ~19:53 TRT). These are **not used** in the project; any logo
+  in the final submission is made after kickoff and appears in the commit history.
 
 No repository, contract implementation, UI, tests or other project code existed before kickoff.
 The two drafted files (`packages/nextjs/lib/types.ts`, `packages/foundry/contracts/interfaces/ITradeVault.sol`)
