@@ -1,10 +1,5 @@
-import {
-  BPS_DENOMINATOR,
-  MARKET_MAX_ABS_CHANGE_24H_BPS,
-  ONE_ETHER_WEI,
-  QUOTE_TTL_S,
-  RISK_RANGE_LIMIT_BPS,
-} from "~~/lib/constants";
+import { BPS_DENOMINATOR, MARKET_MAX_ABS_CHANGE_24H_BPS, QUOTE_TTL_S, RISK_RANGE_LIMIT_BPS } from "~~/lib/constants";
+import { computeMinOuts, priceFloorMinOut, quotedUsdcPerEthX6 } from "~~/lib/pricing/math";
 import type { AgentResult, AnalysisResult, ReasonCode, UserConditions } from "~~/lib/types";
 
 export const defaultConditions: UserConditions = {
@@ -23,10 +18,6 @@ export const analysisScenarios = [
 
 type Scenario = (typeof analysisScenarios)[number]["id"];
 
-function ceilDiv(n: bigint, d: bigint) {
-  return (n + d - 1n) / d;
-}
-
 export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now: number): AnalysisResult {
   const marketWarning = scenario === "market-warning";
   const riskVeto = scenario === "double-veto";
@@ -37,12 +28,10 @@ export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now
 
   const amount = BigInt(conditions.amountInUsdc6);
   const maxPrice = BigInt(conditions.maxUsdcPerEthX6);
-  const outputNumerator = amount * ONE_ETHER_WEI;
-  const priceFloor = ceilDiv(outputNumerator, maxPrice);
+  const priceFloor = priceFloorMinOut(amount, maxPrice);
   const quoteOut = costVeto ? priceFloor / 2n || 1n : priceFloor;
-  const quotedPrice = ceilDiv(outputNumerator, quoteOut);
-  const userMinimum = ceilDiv(quoteOut * BigInt(BPS_DENOMINATOR - conditions.maxSlippageBps), BigInt(BPS_DENOMINATOR));
-  const effectiveMinimum = userMinimum > priceFloor ? userMinimum : priceFloor;
+  const quotedPrice = quotedUsdcPerEthX6(amount, quoteOut);
+  const minOuts = computeMinOuts(amount, maxPrice, quoteOut, conditions.maxSlippageBps);
   const deadline = now + QUOTE_TTL_S;
   const riskLimit = RISK_RANGE_LIMIT_BPS[conditions.riskProfile];
   const marketChange = marketWarning ? -650 : 120;
@@ -137,13 +126,7 @@ export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now
           maxSlippageBps: conditions.maxSlippageBps,
           deadline,
         },
-    minOuts: reasons.length
-      ? null
-      : {
-          priceFloorMinOutWethWei: priceFloor.toString(),
-          userApprovedMinOutWethWei: userMinimum.toString(),
-          effectiveMinOutWethWei: effectiveMinimum.toString(),
-        },
+    minOuts: reasons.length ? null : minOuts,
     validUntilUnixSeconds: deadline,
     createdAtUnixSeconds: now,
   };
