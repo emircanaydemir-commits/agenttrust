@@ -10,10 +10,10 @@ import { PricePanel } from "~~/components/agenttrust/PricePanel";
 import { TradeActions } from "~~/components/agenttrust/TradeActions";
 import { type AnalysisServerInfo, useAnalysis } from "~~/hooks/agenttrust/useAnalysis";
 import { useTradeFlow } from "~~/hooks/agenttrust/useTradeFlow";
-import { analysisScenarios, defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
+import { analysisScenarios, defaultConditions } from "~~/lib/mock/analysis-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
-import { walletAtAnalysis } from "~~/lib/trade-flow/view";
-import type { AnalysisResult, UserConditions } from "~~/lib/types";
+import { type SimulatedRun, resolveTradeAnalyzedFor, runSimulatedAnalysis } from "~~/lib/trade-flow/view";
+import type { UserConditions } from "~~/lib/types";
 import scaffoldConfig from "~~/scaffold.config";
 
 type Scenario = (typeof analysisScenarios)[number]["id"];
@@ -33,12 +33,12 @@ const Home = () => {
   const { server, serverError, state, analyze: analyzeLive, reset } = useAnalysis();
   const [source, setSource] = useState<Source>("live");
   const [conditions, setConditions] = useState<UserConditions>(defaultConditions);
-  const [simulated, setSimulated] = useState<AnalysisResult | null>(null);
+  const [simulated, setSimulated] = useState<SimulatedRun | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [continued, setContinued] = useState(false);
   const [notice, setNotice] = useState("");
 
-  const result = source === "live" ? state.result : simulated;
+  const result = source === "live" ? state.result : (simulated?.analysis ?? null);
   const loading = source === "live" && state.status === "loading";
 
   // ── T21b: trade flow (ARCHITECTURE.md 8.2). The page owns the state machine; TradeActions drives it. ──
@@ -73,7 +73,7 @@ const Home = () => {
       const user = address && isAddress(address) ? (address as `0x${string}`) : zeroAddress;
       setAnalyzedFor(user);
       if (source !== "live") {
-        setSimulated(mockAnalysis(source, conditions, nowUnixSeconds()));
+        setSimulated(runSimulatedAnalysis(source, conditions, address, nowUnixSeconds()));
         return;
       }
       void analyzeLive(conditions, { userAddress: user, ...(requestId ? { requestId } : {}) });
@@ -96,8 +96,7 @@ const Home = () => {
     clearApproval();
     setNotice("");
     if (source !== "live") {
-      setAnalyzedFor(walletAtAnalysis(address));
-      setSimulated(mockAnalysis(source, next, nowUnixSeconds()));
+      setSimulated(runSimulatedAnalysis(source, next, address, nowUnixSeconds()));
       return;
     }
     // Analysis is read-only and does not depend on the address (TradeVault uses msg.sender), so it can run
@@ -116,8 +115,7 @@ const Home = () => {
       reset();
       return;
     }
-    setAnalyzedFor(walletAtAnalysis(address));
-    setSimulated(mockAnalysis(next, conditions, nowUnixSeconds()));
+    setSimulated(runSimulatedAnalysis(next, conditions, address, nowUnixSeconds()));
   }
 
   return (
@@ -187,7 +185,7 @@ const Home = () => {
             <TradeActions
               analysis={result}
               flow={flow}
-              analyzedFor={analyzedFor}
+              analyzedFor={resolveTradeAnalyzedFor(source, analyzedFor, simulated)}
               expectedChainId={expectedChainId}
               onReanalyze={reanalyze}
             />
