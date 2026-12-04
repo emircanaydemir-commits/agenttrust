@@ -78,8 +78,8 @@ AgentTrust was designed, decided and verified by our team; AI coding assistants 
 - **We made the decisions:** network, pool and fee tier (from our own read-only checks of Uniswap pools),
   agent voting rules and thresholds, risk limits, the on-chain policy model and the security rules
   (agent wallet never holds tokens, test wallets only, no keys in the repo).
-- **AI assistants implemented each task** from our prompt and spec. Every prompt is published in
-  [docs/planning/prompts/](docs/planning/prompts/); the rules the assistants had to follow are in
+- **AI assistants implemented each task** from our prompt and spec. Our task prompts are published in
+  [docs/planning/prompts/](docs/planning/prompts/) and added there as each task is reported; the rules the assistants had to follow are in
   [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
 - **We reviewed and tested the changes.** Most pull requests were reviewed by another team member, who
   ran the relevant tests (unit, Foundry, Sepolia fork) and sometimes a local end-to-end run. AI assistants
