@@ -226,3 +226,32 @@ GÖREV 3: docs/DEMO.md "Recording checklist" (kısa, İngilizce, dal: t31-record
 ```
 
 ---
+
+---
+
+# Report T26-review
+
+## 4. Bu Görevde AI Aracına Verilen Yeni Promptlar
+*(Önceki raporlardakiler tekrar edilmemiştir; gizli bilgi içermez.)*
+
+### 4.1 Emircan'dan gelen yeni görev promptu (`Cuma7.md`, 4 Ara 16:25)
+```text
+GÖREV 1: #37'ye küçük ek: Scene 4'te kayma "BPS" yazıyor, formda % giriliyor. Metni % ile yaz (gerekirse parantez içinde BPS).
+Videoda politikadaki fiyat limitinin tekliften ~%5 yüksek ayarlandığının söyleneceğini de ekle (ARCHITECTURE 10.5).
+- Commit: docs(demo): use percent for slippage in Scene 4. #37'ye push et.
+
+GÖREV 2: T26 PR incelemesi + YEREL Anvil'de uçtan uca deneme (dal t26-autonomous-runner).
+- Çalıştır: cd packages/nextjs && yarn vitest run && yarn check-types && yarn next:lint.
+- Kontrol: runner-core politika önceliği, autonomous mod (Market YES zorunlu), PROPOSED değilse işlem yok,
+  simülasyon başarısızsa gönderim yok, cooldown ve MAX_TRADES_PER_RUN, hata mesajlarında URL/anahtar yok, anahtar yazdırılmıyor.
+- Yerel Anvil denemesi: /autonomous politika kur → yarn runner (CONFIRMED + canlı ActivityLog) → Revoke → sonraki turda
+  "POLICY_NOT_SET" bir kez yazılıyor, işlem yok. Bitince deployedContracts.ts geri al, .env.local commit etme.
+- Sonuç: gh pr review <no> --approve / --request-changes; ekran görüntüsü.
+```
+
+### 4.2 Ek yönlendirme (4 Ara 16:26)
+```text
+T26 PR açıldı: #38 (dal t26-autonomous-runner), inceleyen sensin. Yerel Anvil denemesine başlayabilirsin.
+Ayrıca Yılmaz #37'de değişiklik istedi: kontrol listesine video kuralları için ayrı maddeler ekle
+(son video 2:00–4:00, en az 720p, normal hız, ekip üyesinin kendi sesi, AI/TTS yok, telefon çekimi yok).
+```
