@@ -2,9 +2,10 @@
 
 ## What it does
 
-A multi-agent trading assistant that evaluates a USDC -> WETH buy with three specialist agents
-(Market, Risk, Cost), explains the decision transparently, and executes the swap on a Uniswap
-testnet only with the user's approval. The TradeVault contract enforces the user's limits on-chain.
+AgentTrust evaluates USDC-to-WETH buys on Ethereum Sepolia. Its live analysis combines CoinGecko
+market data with a Uniswap v3 QuoterV2 quote. The Market, Risk, and Cost agents show their votes,
+measurements, and reasons before the user signs. TradeVault enforces the user's price and execution
+limits onchain and routes the swap through SwapRouter02.
 
 Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no real funds.
 
@@ -15,9 +16,10 @@ Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no r
 
 ## How it works
 
-1. The user sets a USDC amount, maximum buy price, risk profile, and slippage limit.
-2. Market, Risk, and Cost vote on the analysis. Risk and Cost must both approve a proposal.
-3. The user reviews the quote and minimum output before signing. TradeVault checks the user's limits on-chain.
+1. The user sets a USDC amount, maximum buy price, risk profile, and slippage limit. The interface shows the CoinGecko market price separately from the Sepolia pool quote.
+2. The decision engine requires Risk and Cost approval. In manual mode, a Market `NO` or `ABSTAIN` requires explicit acknowledgment. Missing, stale, or invalid data prevents a proposal.
+3. In manual mode, the user reviews the exact quote and minimum output, approves USDC as needed, and signs the swap. TradeVault enforces the minimum output and deadline.
+4. Autonomous mode uses a separate onchain policy with an authorized agent, expiry, per-trade and daily spending limits, and price and slippage caps. It also requires a Market `YES` vote. The user can revoke the policy to remove future agent authority. This mode requires a deployment that supports agent policies.
 
 ## Run locally
 

@@ -1,10 +1,35 @@
 # AgentTrust — Demo Script & Verification Evidence
 
+## Video script
+
+Target runtime: **3:30**. Capture the desktop at 720p or higher and record one team member speaking in English. Trim idle waits at normal playback speed. Keep any slide to four bullets or fewer. [ETHGlobal video guidelines](https://ethglobal.com/events/agenticmarkets/info/details)
+
+| Time | Show on screen | English narration |
+| --- | --- | --- |
+| 0:00–0:20 | AgentTrust title and the trade form | An AI trading agent can explain a trade in seconds. The hard part is knowing which rule it followed and whether it can exceed your limits. AgentTrust shows the decision and lets TradeVault enforce the limits onchain. |
+| 0:20–0:40 | Enter the trade conditions, select High for the demo, then click Analyze | We enter five test USDC, a maximum buy price and a slippage limit. We select High for this demo because live volatility can trigger a Risk veto on Medium. Market, Risk and Cost each show their vote and the rule behind it. |
+| 0:40–0:58 | Highlight the separately labeled CoinGecko price and Uniswap quote | This is the CoinGecko market price. The quote beside it comes from the Sepolia Uniswap pool. Around forty-seven thousand USDC per ETH here is a testnet pool price. We set our demo limit relative to the fresh pool quote. |
+| 0:58–1:20 | Scene 2. Set the cap below the quote and reanalyze. Show Cost NO and NO_TRADE | We lower the price cap below the quoted buy price. Cost vetoes the swap and the app reports No Trade. Even if Market and Risk agree, Cost can stop the proposal. No transaction is sent. |
+| 1:20–1:40 | Scene 1. Set a cap above the fresh quote. Reanalyze and open the approval summary | We adjust the cap above a fresh quote. When Risk and Cost approve, AgentTrust proposes the trade. Here are the exact input, price limit and minimum WETH. If a Market warning appears, we acknowledge it before continuing. |
+| 1:40–2:04 | Approve USDC, then sign the swap. Cut receipt wait at normal speed | The wallet asks for USDC allowance first, then for the swap signature. Before sending the swap, AgentTrust compares the minimum with TradeVault and simulates the call. The contract applies the limits again during execution. |
+| 2:04–2:18 | Confirmed receipt and its Sepolia Etherscan transaction | The receipt shows the WETH received. We open the matching Sepolia transaction to verify that it went through TradeVault and executed on Uniswap. |
+| 2:18–2:43 | Scene 3. Show the Foundry output with the caption “Executed as a deterministic test” | This next result was executed as a deterministic test. The contract accepts exactly the required minimum. When the router delivers one wei less, TradeVault reverts with InsufficientOutput and the user's USDC balance stays unchanged. |
+| 2:43–3:12 | Scene 4. Show the saved policy, agent transaction and revoke confirmation on the demonstrated network | In autonomous mode, the user sets an authorized agent, expiry and spending limits. The agent can submit a trade only within that policy, and all three agents must approve the analysis. Revoking the policy removes the agent's authority for future trades. |
+| 3:12–3:30 | Return to the result. Highlight the quote, the user's limits and the chain receipt | AgentTrust makes the decision visible, then enforces the trade limits in TradeVault. Our integration uses Uniswap v3 QuoterV2 for quotes and SwapRouter02 to execute the same route. Everything shown here uses test funds. |
+
+For Scene 4, use Cuma's verified recording or an end-to-end run on a T25-enabled deployment. Label local footage as local. If that run is unavailable, omit that segment and use the remaining **3:01** cut. Keep the wallet approval and the swap signature visible even when receipt waits are trimmed.
+
 ## Scene 1 — Successful Swap
-_To be filled in T23._
+
+- On Sepolia, enter 5 test USDC and use the **High** risk profile for the recorded demo. Set the maximum price above the current pool quote and use 1% slippage. Reanalyze and continue only if the live result is `PROPOSED`.
+- Review the approval summary and acknowledge any Market warning. Show the two wallet actions in order, USDC allowance and swap signature. On confirmation, open the Etherscan link for the transaction shown in the receipt.
+- Existing reference for the same flow: [verified TradeVault swap](https://sepolia.etherscan.io/tx/0xab3a1f7ca7faa30a4b0bf98f1c1307c98526a0877509a47f4c504eb091bc4d1a). It used 5 test USDC and received 0.000105629376618897 WETH. If using this transaction in the video, label it as a prior run.
 
 ## Scene 2 — Cost Veto (No Transaction Sent)
-_To be filled in T23._
+
+- With the same amount, set the maximum price below the fresh Sepolia pool quote. For example, use 45,000 USDC/ETH if the quote is near 47,000. Click **Analyze**.
+- Show the quote and cap, the Cost agent's `NO` vote, and `NO_TRADE` with `COST_VETO`. Keep the camera on the result long enough to see that the flow stops before wallet approval.
+- If live data also yields a Risk veto, show both reasons or record again when Risk passes. The veto scene sends no transaction.
 
 ## Scene 3 — On-Chain Contract Protection (Foundry Test)
 
