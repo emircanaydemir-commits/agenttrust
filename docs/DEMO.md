@@ -29,6 +29,13 @@ For Scene 4, use Cuma's verified recording or an end-to-end run on a T25-enabled
 - **Clean screen:** Turn on Do Not Disturb (all OS/browser notifications off), close unrelated tabs and bookmarks.
 - **No secrets visible:** Close all `.env` files and clear terminal scrollback so `RPC_URL`, API keys, seed phrases, and private keys **never** appear on screen.
 
+### Video rules & export check
+- **Final duration:** Exported video must be **2:00–4:00** (target **3:30**; **3:01** fallback without Scene 4).
+- **Resolution & capture:** Desktop screen recording at **720p or higher** (`1280×720+`) — **no phone camera recording**.
+- **Speed:** **Normal playback speed (1×)** throughout — trim idle waits cleanly without speeding up.
+- **Audio:** **One team member's own voice** in English — **no AI or TTS narration**.
+- **Export verification:** Confirm the final exported file meets all rules above ([ETHGlobal video guidelines](https://ethglobal.com/events/agenticmarkets/info/details)).
+
 ### Scene order & starting states
 1. **Intro & live price comparison (`0:00–0:58`):** Open `/` on Sepolia with the trade form visible; enter `5` USDC and `High` risk profile.
 2. **Scene 2 — Cost veto (`0:58–1:20`):** Set max price below the fresh Sepolia pool quote (e.g. `45,000` when quote is ~`47,000`) → `NO_TRADE` (`COST_VETO`), no wallet prompt.
