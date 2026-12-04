@@ -12,6 +12,7 @@ import { type AnalysisServerInfo, useAnalysis } from "~~/hooks/agenttrust/useAna
 import { useTradeFlow } from "~~/hooks/agenttrust/useTradeFlow";
 import { analysisScenarios, defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
+import { walletAtAnalysis } from "~~/lib/trade-flow/view";
 import type { AnalysisResult, UserConditions } from "~~/lib/types";
 import scaffoldConfig from "~~/scaffold.config";
 
@@ -95,6 +96,7 @@ const Home = () => {
     clearApproval();
     setNotice("");
     if (source !== "live") {
+      setAnalyzedFor(walletAtAnalysis(address));
       setSimulated(mockAnalysis(source, next, nowUnixSeconds()));
       return;
     }
@@ -114,6 +116,7 @@ const Home = () => {
       reset();
       return;
     }
+    setAnalyzedFor(walletAtAnalysis(address));
     setSimulated(mockAnalysis(next, conditions, nowUnixSeconds()));
   }
 
@@ -184,7 +187,7 @@ const Home = () => {
             <TradeActions
               analysis={result}
               flow={flow}
-              analyzedFor={source === "live" ? analyzedFor : ((address as `0x${string}` | undefined) ?? zeroAddress)}
+              analyzedFor={analyzedFor}
               expectedChainId={expectedChainId}
               onReanalyze={reanalyze}
             />
