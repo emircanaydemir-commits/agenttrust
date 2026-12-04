@@ -76,8 +76,22 @@ contract TradeVault is ITradeVault, SwapRouter02Adapter, Ownable2Step, Pausable,
     }
 
     /// @inheritdoc ITradeVault
-    function executeBuyFor(address, BuyParams calldata) external pure override returns (uint256) {
-        revert("NOT_IMPLEMENTED");
+    function executeBuyFor(address user, BuyParams calldata p) external override returns (uint256 amountOut) {
+        AgentPolicy memory policy = policies[user];
+        if (policy.agent == address(0) || msg.sender != policy.agent) revert NotAuthorizedAgent();
+        if (block.timestamp > policy.validUntil) revert PolicyExpired();
+        if (p.amountIn > policy.maxAmountPerTrade) revert PolicyLimitExceeded();
+        if (p.maxUsdcPerEthX6 > policy.maxUsdcPerEthX6) revert PolicyLimitExceeded();
+        if (p.maxSlippageBps > policy.maxSlippageBps) revert PolicyLimitExceeded();
+
+        uint256 currentDay = block.timestamp / 1 days;
+        uint256 currentSpent = spentDay[user] == currentDay ? spentToday[user] : 0;
+        if (currentSpent + p.amountIn > policy.dailyLimit) revert PolicyLimitExceeded();
+
+        spentDay[user] = currentDay;
+        spentToday[user] = currentSpent + p.amountIn;
+
+        return _execute(user, p, true);
     }
 
     /// @inheritdoc ITradeVault
