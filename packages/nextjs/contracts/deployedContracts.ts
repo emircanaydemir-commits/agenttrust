@@ -7,7 +7,7 @@ import { GenericContractsDeclaration } from "~~/utils/scaffold-eth/contract";
 const deployedContracts = {
   11155111: {
     TradeVault: {
-      address: "0xe33684c72188c0ffbc200e8a26e1bd9fee2c69a1",
+      address: "0x2ec3a3051b8b9ac488d145a0b8c8da100318ec97",
       abi: [
         {
           type: "constructor",
@@ -181,12 +181,12 @@ const deployedContracts = {
           name: "executeBuyFor",
           inputs: [
             {
-              name: "",
+              name: "user",
               type: "address",
               internalType: "address",
             },
             {
-              name: "",
+              name: "p",
               type: "tuple",
               internalType: "struct ITradeVault.BuyParams",
               components: [
@@ -225,12 +225,12 @@ const deployedContracts = {
           ],
           outputs: [
             {
-              name: "",
+              name: "amountOut",
               type: "uint256",
               internalType: "uint256",
             },
           ],
-          stateMutability: "pure",
+          stateMutability: "nonpayable",
         },
         {
           type: "function",
@@ -298,6 +298,50 @@ const deployedContracts = {
               name: "",
               type: "address",
               internalType: "address",
+            },
+          ],
+          stateMutability: "view",
+        },
+        {
+          type: "function",
+          name: "policies",
+          inputs: [
+            {
+              name: "user",
+              type: "address",
+              internalType: "address",
+            },
+          ],
+          outputs: [
+            {
+              name: "agent",
+              type: "address",
+              internalType: "address",
+            },
+            {
+              name: "maxAmountPerTrade",
+              type: "uint256",
+              internalType: "uint256",
+            },
+            {
+              name: "dailyLimit",
+              type: "uint256",
+              internalType: "uint256",
+            },
+            {
+              name: "maxUsdcPerEthX6",
+              type: "uint256",
+              internalType: "uint256",
+            },
+            {
+              name: "maxSlippageBps",
+              type: "uint16",
+              internalType: "uint16",
+            },
+            {
+              name: "validUntil",
+              type: "uint64",
+              internalType: "uint64",
             },
           ],
           stateMutability: "view",
@@ -375,14 +419,14 @@ const deployedContracts = {
           name: "revokeAgent",
           inputs: [],
           outputs: [],
-          stateMutability: "pure",
+          stateMutability: "nonpayable",
         },
         {
           type: "function",
           name: "setAgentPolicy",
           inputs: [
             {
-              name: "",
+              name: "policy",
               type: "tuple",
               internalType: "struct ITradeVault.AgentPolicy",
               components: [
@@ -420,7 +464,45 @@ const deployedContracts = {
             },
           ],
           outputs: [],
-          stateMutability: "pure",
+          stateMutability: "nonpayable",
+        },
+        {
+          type: "function",
+          name: "spentDay",
+          inputs: [
+            {
+              name: "user",
+              type: "address",
+              internalType: "address",
+            },
+          ],
+          outputs: [
+            {
+              name: "",
+              type: "uint256",
+              internalType: "uint256",
+            },
+          ],
+          stateMutability: "view",
+        },
+        {
+          type: "function",
+          name: "spentToday",
+          inputs: [
+            {
+              name: "user",
+              type: "address",
+              internalType: "address",
+            },
+          ],
+          outputs: [
+            {
+              name: "",
+              type: "uint256",
+              internalType: "uint256",
+            },
+          ],
+          stateMutability: "view",
         },
         {
           type: "function",
@@ -708,7 +790,7 @@ const deployedContracts = {
         },
       ],
       inheritedFunctions: {},
-      deployedOnBlock: 12265440,
+      deployedOnBlock: 12269649,
     },
   },
 } as const;
