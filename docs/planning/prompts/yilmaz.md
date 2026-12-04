@@ -809,3 +809,113 @@ RAPOR DOSYASI (EN SON ADIM, zorunlu):
 - Rapora ASLA private key, seed, RPC URL, API anahtarı veya .env içeriği yazma.
 - Hazır olunca: "Rapor hazır: <yol>. WhatsApp'tan Emircan'a gönder." de.
 ````
+
+---
+
+# Report T32b
+
+Yılmaz'ın mesajı: “ne diyosa yap beni uğraştırma”
+
+Yilmaz17.md içindeki görev metni:
+
+````text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust).
+Repodaki CLAUDE.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+Raporuna cevap:
+- #37 incelemen için teşekkürler. Cuma video kuralı maddelerini ekledi (commit b784c8a).
+- Çeçen'in sayfa bağlama PR'ı açıldı: #39. #35 onaylandı, #38 (T26 runner) Cuma'dan onay aldı; Emircan birleştiriyor.
+- #24 (AI kullanım açıklaması) güncellendi: istediğin değişiklikler, ekip promptları docs/planning/prompts/ altında.
+
+GÖREV 1: #37'yi yeniden incele (b784c8a). 2:00–4:00, en az 720p, normal hız, kendi ses, AI/TTS yok, telefon çekimi yok
+maddeleri açıkça var mı? Sonuç: gh pr review 37 --approve veya --request-changes -b "...".
+
+GÖREV 2: #39'u incele (Çeçen, yalnızca app/autonomous/page.tsx).
+- RunnerStatus "Onchain policy" altında, ActivityLog Revoke'tan sonra mı? #35 birleşince çakışma doğru çözülmüş mü
+  (ortak izin uyarın duruyor mu)? vitest, check-types, next:lint geçiyor mu? Sonuç: approve / request-changes.
+
+GÖREV 3: #24'ü yeniden incele. README'deki AI tablosunda senin satırın doğru mu (Codex; ImageGen yalnızca kickoff öncesi
+logo taslakları)? docs/planning/prompts/yilmaz.md'de gizli bilgi yok mu? Sonuç: approve / request-changes.
+
+GÖREV 4: #38 main'e birleşince README'ye "Run the autonomous runner" bölümü (İngilizce, kısa). Dal: t32-readme-runner (main'den).
+- Komutlar: yarn runner, yarn runner --once. Gerekli env adları (DEĞER YAZMA): AGENT_PRIVATE_KEY (sadece test cüzdanı),
+  RUNNER_USER, RUNNER_RISK_PROFILE, RUNNER_AMOUNT_USDC6, MAX_TRADES_PER_RUN, POLL_INTERVAL_S, COOLDOWN_S.
+- Yalnızca yerelde çalıştığını, ajan cüzdanının token tutmadığını, limitlerin zincirde TradeVault tarafından uygulandığını yaz.
+- Bilgileri scripts/autonomous-runner.ts başındaki açıklamadan al; uydurma komut ya da adres yazma.
+- Commit: docs(readme): explain how to run the autonomous runner. PR (inceleyen Emircan).
+
+Kurallar:
+- .env commit yok; anahtar ya da seed yazılmaz.
+- Commit tarihleriyle oynanmaz; rebase, amend ve force push yok.
+- main'e doğrudan push yok; yalnızca görevdeki dosyalara dokunulur.
+- Sık ve küçük commit.
+
+RAPOR (bitince ya da durunca, kısa):
+YILMAZ RAPORU T32b — <saat>
+1. #37 yeniden inceleme
+2. #39 incelemesi
+3. #24 yeniden inceleme
+4. README runner bölümü: dal, commit, PR numarası
+5. Sesli prova: gerçek süre ve uzun gelen satırlar
+6. Bu görevde AI aracına verdiğin yeni promptlar (önceki raporda olanları tekrar yazma)
+7. Emircan'ın karar vermesi gerekenler
+
+RAPOR DOSYASI (EN SON ADIM, zorunlu):
+- MASAÜSTÜNE kaydet: AgentTrust_Rapor_Yilmaz_T32b.md
+  (Windows/WSL ise Windows masaüstü: /mnt/c/Users/<kullanıcı>/Desktop veya OneDrive/Desktop; tam yolu söyle.)
+- Rapora ASLA private key, seed, RPC URL, API anahtarı veya .env içeriği yazma.
+- Hazır olunca: "Rapor hazır: <yol>. WhatsApp'tan Emircan'a gönder." de.
+````
+
+---
+
+# Report T33
+
+Yılmaz'ın mesajı: “ne diyosa yap bana iş bırakma”
+
+Yilmaz18.md içindeki görev metni:
+
+````text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust).
+Repodaki CLAUDE.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+Raporuna cevap:
+- #37, #39 ve #41 (README runner bölümün) birleşti; #35, #38 ve #40 da main'de. Teşekkürler.
+- #24'teki ImageGen notun düzeltildi: README tablosunda logo taslakları (kickoff öncesi, kullanılmadı) ile kickoff sonrası
+  kalkan çiziminden yapılan kapak taslağı ayrıldı. Kapak repoda yok; başvuru sayfasında kapak görseli olursa bunun
+  AI ile üretilmiş taslak olduğu yazıyor.
+
+GÖREV 1: #24'ü yeniden incele (son commit: docs(readme): disclose the AI-generated cover draft).
+- Yılmaz satırı doğru mu, istediğin ayrım var mı? Başka bir AI kullanımı eksik mi?
+- Sonuç: gh pr review 24 --approve veya --request-changes -b "...".
+
+GÖREV 2: Demo senaryosunu (docs/DEMO.md) main'deki son duruma göre kontrol et; değişiklik gerekiyorsa küçük PR.
+- Otonom sahnede artık sayfada RunnerStatus (Active/Inactive, bugün harcanan/kalan) ve ActivityLog (gerçek kayıtlar,
+  Etherscan linki) var. Senaryo bunları doğru anlatıyor mu?
+- Runner komutu README'deki "Run the autonomous runner" bölümüyle aynı mı (yarn runner --once)?
+- Mock / simüle ekranlar gerçekmiş gibi anlatılmıyor mu? Demo koşulları (Sepolia havuz fiyatı ≈47k USDC/ETH,
+  fiyat limitinin tekliften ~%5 yüksek ayarlanması) videoda söyleniyor mu?
+- Dal: t33-demo-autonomous (main'den). Commit: docs(demo): match the autonomous scene to the live page. PR (inceleyen Emircan).
+- Değişiklik gerekmiyorsa PR açma, rapora "gerek yok" yaz.
+
+Kurallar:
+- .env commit yok; anahtar ya da seed yazılmaz.
+- Commit tarihleriyle oynanmaz; rebase, amend ve force push yok.
+- main'e doğrudan push yok; yalnızca görevdeki dosyalara dokunulur.
+- Sık ve küçük commit.
+
+RAPOR (bitince ya da durunca, kısa):
+YILMAZ RAPORU T33 — <saat>
+1. #24 yeniden inceleme
+2. Demo senaryosu: değişiklik / PR numarası ya da "gerek yok"
+3. Sesli prova: gerçek süre ve uzun gelen satırlar
+4. Kapak taslağı başvuruda kullanılacak mı (senin tercihin)
+5. Bu görevde AI aracına verdiğin yeni promptlar (önceki raporda olanları tekrar yazma)
+6. Emircan'ın karar vermesi gerekenler
+
+RAPOR DOSYASI (EN SON ADIM, zorunlu):
+- MASAÜSTÜNE kaydet: AgentTrust_Rapor_Yilmaz_T33.md
+  (Windows/WSL ise Windows masaüstü: /mnt/c/Users/<kullanıcı>/Desktop veya OneDrive/Desktop; tam yolu söyle.)
+- Rapora ASLA private key, seed, RPC URL, API anahtarı veya .env içeriği yazma.
+- Hazır olunca: "Rapor hazır: <yol>. WhatsApp'tan Emircan'a gönder." de.
+````
