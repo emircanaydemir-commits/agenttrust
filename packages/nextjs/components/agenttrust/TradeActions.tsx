@@ -100,6 +100,7 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [issues, setIssues] = useState<RevalidationIssue[]>([]);
   const [approvalConfirming, setApprovalConfirming] = useState(false);
+  const [approvalFor, setApprovalFor] = useState<string | null>(null); // analysisId the shown approval tx belongs to
   const preflightRunIdRef = useRef(0);
   const reanalysesRef = useRef(0);
   const handledResultRef = useRef<unknown>(null);
@@ -293,6 +294,7 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
 
   const handleApprove = async () => {
     const res = await approve();
+    if (res.txHash) setApprovalFor(analysis.analysisId);
     if (!res.approved || !publicClient || !accountAddress || !vaultUsdcAddress || !tradeVault) return;
     // Public RPCs can lag one block behind the receipt: retry the read until the new allowance shows up.
     setApprovalConfirming(true);
@@ -345,9 +347,11 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
           ? "Confirm swap in wallet..."
           : executeStep === "pending_receipt" || status === "SUBMITTED"
             ? "Waiting for confirmation..."
-            : status === "REVALIDATING" || simState === "checking"
+            : simState === "checking" || (status === "REVALIDATING" && simState !== "rejected" && issues.length === 0)
               ? "Re-checking before signing..."
-              : "Sign trade";
+              : status === "REVALIDATING"
+                ? "Signing blocked (see below)"
+                : "Sign trade";
 
   const displayTxResult =
     status === "SUBMITTED" && (state.txHash ?? txHash)
@@ -479,7 +483,7 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
             </p>
           )}
 
-          {approveTxHash && (
+          {approveTxHash && approvalFor === analysis.analysisId && (
             <p className="m-0 break-all text-xs text-base-content/70">
               Approval tx: <code>{approveTxHash}</code>
             </p>
