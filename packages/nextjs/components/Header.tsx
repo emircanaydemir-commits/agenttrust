@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { hardhat } from "viem/chains";
-import { Bars3Icon, BugAntIcon } from "@heroicons/react/24/outline";
+import { Bars3Icon, CpuChipIcon, HandRaisedIcon } from "@heroicons/react/24/outline";
 import { FaucetButton, RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
 import { useOutsideClick, useTargetNetwork } from "~~/hooks/scaffold-eth";
 
@@ -15,15 +15,18 @@ type HeaderMenuLink = {
   icon?: React.ReactNode;
 };
 
+// AgentTrust has two modes: manual (the user signs each trade) and autonomous (an agent trades
+// within an on-chain policy). The Scaffold-ETH debug page stays reachable at /debug but is not in the menu.
 export const menuLinks: HeaderMenuLink[] = [
   {
-    label: "Home",
+    label: "Manual",
     href: "/",
+    icon: <HandRaisedIcon className="h-4 w-4" />,
   },
   {
-    label: "Debug Contracts",
-    href: "/debug",
-    icon: <BugAntIcon className="h-4 w-4" />,
+    label: "Autonomous",
+    href: "/autonomous",
+    icon: <CpuChipIcon className="h-4 w-4" />,
   },
 ];
 
@@ -33,13 +36,14 @@ export const HeaderMenuLinks = () => {
   return (
     <>
       {menuLinks.map(({ label, href, icon }) => {
-        const isActive = pathname === href;
+        const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
           <li key={href} className="h-full">
             <Link
               href={href}
+              aria-current={isActive ? "page" : undefined}
               className={`${
-                isActive ? "bg-base-300" : ""
+                isActive ? "bg-base-300 font-semibold" : ""
               } hover:bg-base-300 focus:!bg-base-300 h-full px-4 text-sm gap-2 flex items-center whitespace-nowrap`}
             >
               {icon}
