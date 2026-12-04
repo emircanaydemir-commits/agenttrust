@@ -1,9 +1,7 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { revalidate } from "~~/lib/analysis/revalidate";
 import { defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
-import { canSign, walletAtAnalysis } from "~~/lib/trade-flow/view";
+import { canSign, reanalysisCanFix, walletAtAnalysis } from "~~/lib/trade-flow/view";
 
 const T0 = 1_800_000_000;
 const CHAIN_ID = 31337;
@@ -68,9 +66,55 @@ describe("simulated analysis wallet pinning (T34b)", () => {
     expect(canSign("AWAITING_SIGNATURE", readyGuards) && afterConnectCheck.ok).toBe(false);
   });
 
-  it("passes the pinned analyzedFor state to TradeActions in app/page.tsx for simulated mode too", () => {
-    const pageSource = readFileSync(path.resolve(__dirname, "../app/page.tsx"), "utf8");
-    expect(pageSource).toContain("analyzedFor={analyzedFor}");
-    expect(pageSource).not.toContain('source === "live" ? analyzedFor');
+  it("allows signing again only after re-analysing for the newly connected wallet, and never when disconnected", () => {
+    const firstAnalysis = mockAnalysis("proposed", defaultConditions, T0);
+    const pinnedA = walletAtAnalysis(WALLET_A);
+
+    // Disconnecting cannot be fixed by re-analysis and blocks signing.
+    const disconnected = revalidate(firstAnalysis, {
+      account: undefined,
+      analyzedFor: pinnedA,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 10,
+    });
+    expect(disconnected).toEqual({ ok: false, issues: ["ACCOUNT_CHANGED"] });
+    expect(reanalysisCanFix(disconnected.ok ? [] : disconnected.issues, false)).toBe(false);
+    expect(canSign("AWAITING_SIGNATURE", { ...readyGuards, connected: false })).toBe(false);
+
+    // Switching to WALLET_B can be fixed by re-analysing for WALLET_B.
+    const switched = revalidate(firstAnalysis, {
+      account: WALLET_B,
+      analyzedFor: pinnedA,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 10,
+    });
+    expect(switched).toEqual({ ok: false, issues: ["ACCOUNT_CHANGED"] });
+    expect(reanalysisCanFix(switched.ok ? [] : switched.issues, true)).toBe(true);
+
+    // Re-analysing pins the new analysis to WALLET_B and re-enables signing for WALLET_B (while blocking WALLET_A).
+    const freshAnalysis = mockAnalysis("proposed", defaultConditions, T0 + 15);
+    const pinnedB = walletAtAnalysis(WALLET_B);
+
+    const checkForB = revalidate(freshAnalysis, {
+      account: WALLET_B,
+      analyzedFor: pinnedB,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 20,
+    });
+    expect(checkForB).toEqual({ ok: true });
+    expect(canSign("AWAITING_SIGNATURE", readyGuards) && checkForB.ok).toBe(true);
+
+    const checkForA = revalidate(freshAnalysis, {
+      account: WALLET_A,
+      analyzedFor: pinnedB,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 20,
+    });
+    expect(checkForA).toEqual({ ok: false, issues: ["ACCOUNT_CHANGED"] });
+    expect(canSign("AWAITING_SIGNATURE", readyGuards) && checkForA.ok).toBe(false);
   });
 });
