@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Address, formatUnits, isAddress, zeroAddress } from "viem";
+import { type Dispatch, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Address, erc20Abi, formatUnits, isAddress, zeroAddress } from "viem";
 import { useAccount, useChainId, usePublicClient, useReadContract } from "wagmi";
 import { ApprovalSummary } from "~~/components/agenttrust/ApprovalSummary";
 import { DecisionReceipt } from "~~/components/agenttrust/DecisionReceipt";
@@ -9,14 +9,38 @@ import { TxStatus } from "~~/components/agenttrust/TxStatus";
 import { RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
 import { useExecuteBuy } from "~~/hooks/agenttrust/useExecuteBuy";
 import { useUsdcAllowance } from "~~/hooks/agenttrust/useUsdcAllowance";
+import { revalidate } from "~~/lib/analysis/revalidate";
+import type { RevalidationContext, RevalidationIssue } from "~~/lib/analysis/revalidate";
 import { USDC_DECIMALS, WETH_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
+import { nowUnixSeconds } from "~~/lib/time";
+import type { TradeFlowEvent, TradeFlowState } from "~~/lib/trade-flow/reducer";
+import { REVALIDATION_MESSAGES, reanalysisCanFix, tradeView } from "~~/lib/trade-flow/view";
 import type { AnalysisResult } from "~~/lib/types";
 import { contracts } from "~~/utils/scaffold-eth/contract";
 
 type SimulationState = "idle" | "checking" | "ready" | "rejected";
 
-export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
+/** At most this many automatic same-requestId re-analyses in a row before asking the user. */
+const MAX_AUTO_REANALYSES = 2;
+
+export interface TradeActionsProps {
+  analysis: AnalysisResult;
+  /** useTradeFlow() state and dispatch, owned by the page (ARCHITECTURE.md 8.2). */
+  flow: { state: TradeFlowState; dispatch: Dispatch<TradeFlowEvent> };
+  /** The address the analysis was made for (zero address when it ran without a wallet). */
+  analyzedFor: `0x${string}`;
+  /** The app's target chain (what the analysis was priced for). */
+  expectedChainId: number;
+  /** Re-run the analysis. With a requestId it is the same intent (T20); without, a fresh one. */
+  onReanalyze: (requestId?: `0x${string}`) => void;
+}
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onReanalyze }: TradeActionsProps) {
+  const { state, dispatch } = flow;
+  const status = state.status;
   const { address: accountAddress, isConnected, chain } = useAccount();
   const connectedChainId = useChainId();
   const activeChainId = chain?.id ?? connectedChainId;
@@ -24,7 +48,6 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
 
   const buyParams = analysis.buyParams;
   const minOuts = analysis.minOuts;
-
   const tradeVault = contracts?.[activeChainId]?.TradeVault;
 
   const { data: rawVaultUsdc, isLoading: isLoadingVaultUsdc } = useReadContract({
@@ -32,11 +55,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     abi: tradeVault?.abi,
     functionName: "USDC",
     chainId: activeChainId,
-    query: {
-      enabled: Boolean(tradeVault?.address),
-    },
+    query: { enabled: Boolean(tradeVault?.address) },
   });
-
   const vaultUsdcAddress: Address | undefined =
     typeof rawVaultUsdc === "string" && isAddress(rawVaultUsdc) && rawVaultUsdc !== zeroAddress
       ? (rawVaultUsdc as Address)
@@ -53,7 +73,6 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   const {
     allowance,
     hasEnoughAllowance,
-    needsApproval,
     isLoadingAllowance,
     isApproving,
     isWaitingReceipt,
@@ -61,14 +80,9 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     error: allowanceError,
     approve,
     refetchAllowance,
-  } = useUsdcAllowance({
-    amountIn: buyParams?.amountIn,
-    usdcAddress: vaultUsdcAddress,
-    chainId: activeChainId,
-  });
+  } = useUsdcAllowance({ amountIn: buyParams?.amountIn, usdcAddress: vaultUsdcAddress, chainId: activeChainId });
 
   const {
-    tradeVaultAddress,
     step: executeStep,
     isExecuting,
     isPreviewVerified,
@@ -84,7 +98,11 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
   const [simState, setSimState] = useState<SimulationState>("idle");
   const [simError, setSimError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<RevalidationIssue[]>([]);
+  const [approvalConfirming, setApprovalConfirming] = useState(false);
   const preflightRunIdRef = useRef(0);
+  const reanalysesRef = useRef(0);
+  const handledResultRef = useRef<unknown>(null);
 
   const contractBuyParams = useMemo(() => {
     if (!buyParams) return null;
@@ -98,9 +116,20 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     } as const;
   }, [buyParams]);
 
-  const runPreflightGuards = useCallback(async () => {
-    const runId = ++preflightRunIdRef.current;
+  const revalidationContext = useCallback(
+    (): RevalidationContext => ({
+      account: accountAddress as `0x${string}` | undefined,
+      analyzedFor,
+      chainId: activeChainId,
+      expectedChainId,
+      now: nowUnixSeconds(),
+    }),
+    [accountAddress, analyzedFor, activeChainId, expectedChainId],
+  );
 
+  /** previewMinOut parity + simulateContract(executeBuy). Returns true when the trade may be signed. */
+  const runPreflightGuards = useCallback(async (): Promise<boolean> => {
+    const runId = ++preflightRunIdRef.current;
     if (
       !isConnected ||
       !accountAddress ||
@@ -114,23 +143,19 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
       !tradeVault
     ) {
       setSimState("idle");
-      setSimError(null);
-      setPreviewError(null);
-      return;
+      return false;
     }
-
     setSimState("checking");
     setSimError(null);
     setPreviewError(null);
 
     const preview = await verifyPreview(buyParams, minOuts);
-    if (preflightRunIdRef.current !== runId) return;
+    if (preflightRunIdRef.current !== runId) return false;
     if (!preview.matches) {
       setPreviewError(preview.error ?? "On-chain previewMinOut does not match the approval summary.");
       setSimState("rejected");
-      return;
+      return false;
     }
-
     try {
       await publicClient.simulateContract({
         account: accountAddress,
@@ -139,12 +164,14 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
         functionName: "executeBuy",
         args: [contractBuyParams],
       });
-      if (preflightRunIdRef.current !== runId) return;
+      if (preflightRunIdRef.current !== runId) return false;
       setSimState("ready");
+      return true;
     } catch (err) {
-      if (preflightRunIdRef.current !== runId) return;
+      if (preflightRunIdRef.current !== runId) return false;
       setSimError(`Simulation rejected: ${formatContractError(err)}`);
       setSimState("rejected");
+      return false;
     }
   }, [
     isConnected,
@@ -160,20 +187,82 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     verifyPreview,
   ]);
 
+  // New analysis: clear the previous execution.
   useEffect(() => {
     resetExecute();
     setSimState("idle");
     setSimError(null);
     setPreviewError(null);
-  }, [analysis.analysisId, accountAddress, activeChainId, resetExecute]);
+    setIssues([]);
+    handledResultRef.current = null;
+  }, [analysis.analysisId, resetExecute]);
 
+  // PROPOSED -> APPROVAL_REQUIRED | REVALIDATING, once the allowance is known (market warning ack is checked by the reducer).
   useEffect(() => {
-    if (tradeResult?.status === "CONFIRMED") return;
-    void runPreflightGuards();
+    if (status !== "PROPOSED" || !isConnected || !vaultUsdcAddress || isLoadingAllowance || allowance === undefined) {
+      return;
+    }
+    dispatch({ type: "CONTINUE", allowanceEnough: hasEnoughAllowance });
+  }, [status, isConnected, vaultUsdcAddress, isLoadingAllowance, allowance, hasEnoughAllowance, dispatch]);
+
+  // REVALIDATING: T20 checks, then previewMinOut + simulation. Re-runs when the wallet's account or chain changes.
+  useEffect(() => {
+    if (status !== "REVALIDATING") return;
+    let cancelled = false;
+    const check = revalidate(analysis, revalidationContext());
+    if (!check.ok) {
+      setIssues(check.issues);
+      if (reanalysisCanFix(check.issues, Boolean(accountAddress)) && reanalysesRef.current < MAX_AUTO_REANALYSES) {
+        reanalysesRef.current += 1;
+        dispatch({ type: "REVALIDATION_NEEDS_REANALYSIS" });
+        onReanalyze(analysis.requestId);
+      }
+      return;
+    }
+    setIssues([]);
+    void runPreflightGuards().then(ok => {
+      if (cancelled || !ok) return;
+      reanalysesRef.current = 0;
+      dispatch({ type: "REVALIDATION_OK" });
+    });
     return () => {
+      cancelled = true;
       preflightRunIdRef.current += 1;
     };
-  }, [runPreflightGuards, tradeResult?.status]);
+  }, [status, analysis, revalidationContext, accountAddress, runPreflightGuards, dispatch, onReanalyze]);
+
+  // Wallet -> reducer: submitted, confirmed, reverted, rejected.
+  useEffect(() => {
+    if (executeStep === "pending_receipt" && txHash && status === "AWAITING_SIGNATURE") {
+      dispatch({ type: "TX_SUBMITTED", hash: txHash });
+    }
+  }, [executeStep, txHash, status, dispatch]);
+
+  useEffect(() => {
+    if (!tradeResult || handledResultRef.current === tradeResult) return;
+    handledResultRef.current = tradeResult;
+    if (tradeResult.status === "USER_REJECTED") {
+      dispatch({ type: "SIGNATURE_REJECTED" });
+      return;
+    }
+    if (!tradeResult.txHash) {
+      // Rejected before sending (preview or simulation): nothing on-chain, stay ready to re-check.
+      setSimState("rejected");
+      setSimError(tradeResult.revertReason ?? "The trade could not be sent.");
+      return;
+    }
+    if (status === "AWAITING_SIGNATURE") dispatch({ type: "TX_SUBMITTED", hash: tradeResult.txHash });
+    if (tradeResult.status === "CONFIRMED") {
+      dispatch({ type: "TX_CONFIRMED", result: tradeResult });
+      void refetchAllowance();
+    } else {
+      dispatch({ type: "TX_REVERTED", reason: tradeResult.revertReason ?? "Transaction reverted on-chain." });
+    }
+  }, [tradeResult, status, dispatch, refetchAllowance]);
+
+  // Live guard while waiting for a signature: block signing if the wallet, chain or data changed.
+  const liveCheck =
+    status === "AWAITING_SIGNATURE" ? revalidate(analysis, revalidationContext()) : { ok: true as const };
 
   if (analysis.decision.decision !== "PROPOSED" || !buyParams || !minOuts) {
     return (
@@ -183,6 +272,18 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     );
   }
 
+  const busy = isApproving || isWaitingReceipt || approvalConfirming || isExecuting || simState === "checking";
+  const view = tradeView(status, {
+    connected: isConnected,
+    quoteTokenMismatch,
+    previewVerified: isPreviewVerified && !previewMismatch,
+    simulationReady: simState === "ready",
+    busy,
+  });
+  const signEnabled = view.signEnabled && liveCheck.ok;
+  const liveIssues = liveCheck.ok ? [] : liveCheck.issues;
+  const shownIssues = status === "REVALIDATING" ? issues : liveIssues;
+
   const networkName = chain?.name ?? (activeChainId === 31337 ? "Anvil Localhost (31337)" : `Chain ${activeChainId}`);
   const isMockAnalysis =
     analysis.market?.source === "mock" ||
@@ -190,17 +291,50 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
     Boolean(analysis.quote?.quoteId?.startsWith("mock-"));
   const formattedAmount = formatUnits(BigInt(buyParams.amountIn), USDC_DECIMALS);
 
-  const canSign =
-    isConnected &&
-    Boolean(vaultUsdcAddress) &&
-    !quoteTokenMismatch &&
-    hasEnoughAllowance &&
-    Boolean(tradeVaultAddress) &&
-    isPreviewVerified &&
-    !previewMismatch &&
-    simState === "ready" &&
-    !isExecuting &&
-    tradeResult?.status !== "CONFIRMED";
+  const handleApprove = async () => {
+    const res = await approve();
+    if (!res.approved || !publicClient || !accountAddress || !vaultUsdcAddress || !tradeVault) return;
+    // Public RPCs can lag one block behind the receipt: retry the read until the new allowance shows up.
+    setApprovalConfirming(true);
+    try {
+      const required = BigInt(buyParams.amountIn);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const current = await publicClient.readContract({
+          address: vaultUsdcAddress,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [accountAddress, tradeVault.address],
+        });
+        if (current >= required) break;
+        await sleep(1_000);
+      }
+      await refetchAllowance();
+      dispatch({ type: "APPROVAL_CONFIRMED" });
+    } finally {
+      setApprovalConfirming(false);
+    }
+  };
+
+  const handleExecuteBuy = async () => {
+    // Final T20 check right before the wallet prompt.
+    const check = revalidate(analysis, revalidationContext());
+    if (!check.ok) {
+      setIssues(check.issues);
+      return;
+    }
+    await executeBuy(buyParams, minOuts);
+  };
+
+  const handleReanalyze = () => {
+    reanalysesRef.current = 0;
+    if (status === "QUOTE_EXPIRED") {
+      dispatch({ type: "ANALYZE_REQUESTED" }); // keeps the requestId: same intent
+      onReanalyze(analysis.requestId);
+      return;
+    }
+    dispatch({ type: "RESET" });
+    onReanalyze(status === "USER_REJECTED" ? analysis.requestId : undefined);
+  };
 
   const signButtonLabel =
     executeStep === "previewing"
@@ -209,23 +343,16 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
         ? "Simulating swap..."
         : executeStep === "awaiting_signature"
           ? "Confirm swap in wallet..."
-          : executeStep === "pending_receipt"
+          : executeStep === "pending_receipt" || status === "SUBMITTED"
             ? "Waiting for confirmation..."
-            : simState === "checking"
-              ? "Checking previewMinOut & simulation..."
-              : tradeResult?.status === "CONFIRMED"
-                ? "Trade confirmed"
-                : "Sign trade";
-
-  const handleExecuteBuy = async () => {
-    const res = await executeBuy(buyParams, minOuts);
-    if (res.status === "CONFIRMED") {
-      await refetchAllowance();
-    }
-  };
+            : status === "REVALIDATING" || simState === "checking"
+              ? "Re-checking before signing..."
+              : "Sign trade";
 
   const displayTxResult =
-    executeStep === "pending_receipt" && txHash ? { status: "SUBMITTED" as const, txHash } : tradeResult;
+    status === "SUBMITTED" && (state.txHash ?? txHash)
+      ? { status: "SUBMITTED" as const, txHash: (state.txHash ?? txHash)! }
+      : tradeResult;
 
   return (
     <div className="flex flex-col gap-4">
@@ -235,12 +362,15 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
         <div className="card-body gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="card-title">Execute trade</h2>
-            {isConnected && vaultUsdcAddress && allowance !== undefined && (
-              <span className="text-sm text-base-content/70 tabular-nums">
-                Current USDC allowance: {formatUnits(allowance, USDC_DECIMALS)} USDC
-              </span>
-            )}
+            <span className="badge badge-outline" title="Trade flow state">
+              {status}
+            </span>
           </div>
+          {isConnected && vaultUsdcAddress && allowance !== undefined && (
+            <span className="text-sm text-base-content/70 tabular-nums">
+              Current USDC allowance: {formatUnits(allowance, USDC_DECIMALS)} USDC
+            </span>
+          )}
 
           {!isConnected ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -249,50 +379,54 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-3">
-              {needsApproval && tradeResult?.status !== "CONFIRMED" && (
+              {status === "PROPOSED" && state.analysis?.decision.marketWarning && !state.marketWarningAcknowledged && (
+                <p role="status" className="m-0 text-sm text-warning">
+                  Confirm the market warning above to continue.
+                </p>
+              )}
+              {status === "ANALYZING" && (
+                <p role="status" className="m-0 text-sm">
+                  Analyzing again with the same request…
+                </p>
+              )}
+
+              {view.showApprove && (
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={
-                    !vaultUsdcAddress ||
-                    isLoadingVaultUsdc ||
-                    quoteTokenMismatch ||
-                    isLoadingAllowance ||
-                    isApproving ||
-                    isWaitingReceipt
-                  }
-                  onClick={() => void approve()}
+                  disabled={!view.approveEnabled || !vaultUsdcAddress || isLoadingVaultUsdc}
+                  onClick={() => void handleApprove()}
                 >
                   {isLoadingVaultUsdc
                     ? "Loading vault USDC..."
                     : isApproving
                       ? "Confirm approval in wallet..."
-                      : isWaitingReceipt
+                      : isWaitingReceipt || approvalConfirming
                         ? "Waiting for approval receipt..."
                         : `Approve ${formattedAmount} USDC`}
                 </button>
               )}
 
-              {Boolean(vaultUsdcAddress) && hasEnoughAllowance && (
+              {view.showSign && (
                 <>
-                  <span role="status" className="badge badge-success">
-                    USDC allowance ready ({formattedAmount} USDC)
-                  </span>
-
+                  {hasEnoughAllowance && (
+                    <span role="status" className="badge badge-success">
+                      USDC allowance ready ({formattedAmount} USDC)
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!canSign}
+                    disabled={!signEnabled}
                     onClick={() => void handleExecuteBuy()}
                   >
                     {signButtonLabel}
                   </button>
-
-                  {tradeResult?.status !== "CONFIRMED" && (
+                  {status === "AWAITING_SIGNATURE" && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      disabled={quoteTokenMismatch || simState === "checking" || isExecuting}
+                      disabled={!view.recheckEnabled}
                       onClick={() => void runPreflightGuards()}
                     >
                       Re-check simulation
@@ -300,6 +434,30 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
                   )}
                 </>
               )}
+
+              {view.showReanalyze && (
+                <button type="button" className="btn btn-outline" onClick={handleReanalyze}>
+                  {status === "QUOTE_EXPIRED" ? "Analyze again" : "Start a new analysis"}
+                </button>
+              )}
+            </div>
+          )}
+
+          {status === "QUOTE_EXPIRED" && (
+            <p role="alert" className="alert alert-warning py-2 text-sm">
+              The quote expired. Every action is disabled; analyze again to get a fresh quote.
+            </p>
+          )}
+
+          {shownIssues.length > 0 && (
+            <div role="alert" className="alert alert-warning flex-col items-start py-2 text-sm">
+              <span>Re-check before signing:</span>
+              <ul className="m-0 list-disc pl-5">
+                {shownIssues.map(issue => (
+                  <li key={issue}>{REVALIDATION_MESSAGES[issue]}</li>
+                ))}
+              </ul>
+              {shownIssues.includes("CHAIN_MISMATCH") && <span>Switch your wallet to chain {expectedChainId}.</span>}
             </div>
           )}
 
@@ -309,22 +467,15 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
             </p>
           )}
 
-          {isConnected &&
-            Boolean(vaultUsdcAddress) &&
-            !quoteTokenMismatch &&
-            hasEnoughAllowance &&
-            isPreviewVerified &&
-            !previewMismatch &&
-            simState === "ready" &&
-            tradeResult?.status !== "CONFIRMED" && (
-              <p role="status" className="m-0 text-xs text-success">
-                On-chain previewMinOut matches approval summary and simulateContract succeeded.
-              </p>
-            )}
+          {signEnabled && (
+            <p role="status" className="m-0 text-xs text-success">
+              On-chain previewMinOut matches approval summary and simulateContract succeeded.
+            </p>
+          )}
 
-          {tradeResult?.status === "CONFIRMED" && tradeResult.amountOutWethWei && (
+          {status === "CONFIRMED" && state.tradeResult?.amountOutWethWei && (
             <p role="status" className="m-0 text-sm font-medium text-success tabular-nums">
-              Received {formatUnits(BigInt(tradeResult.amountOutWethWei), WETH_DECIMALS)} WETH
+              Received {formatUnits(BigInt(state.tradeResult.amountOutWethWei), WETH_DECIMALS)} WETH
             </p>
           )}
 
@@ -339,19 +490,16 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
               {allowanceError}
             </p>
           )}
-
           {previewError && (
             <p role="alert" className="alert alert-error py-2 text-sm">
               {previewError}
             </p>
           )}
-
           {simError && (
             <p role="alert" className="alert alert-error py-2 text-sm">
               {simError}
             </p>
           )}
-
           {executeError && executeError !== simError && (
             <p role="alert" className="alert alert-error py-2 text-sm">
               {executeError}
@@ -362,8 +510,8 @@ export function TradeActions({ analysis }: { analysis: AnalysisResult }) {
 
       {displayTxResult && <TxStatus result={displayTxResult} chain={chain} simulated={false} />}
 
-      {tradeResult && (
-        <DecisionReceipt analysis={analysis} txHash={tradeResult.txHash} chain={chain} simulated={false} />
+      {state.tradeResult && (
+        <DecisionReceipt analysis={analysis} txHash={state.tradeResult.txHash} chain={chain} simulated={false} />
       )}
     </div>
   );

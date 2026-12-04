@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isAddress, zeroAddress } from "viem";
 import { useAccount } from "wagmi";
 import { AgentCard } from "~~/components/agenttrust/AgentCard";
@@ -9,9 +9,11 @@ import { DecisionPanel } from "~~/components/agenttrust/DecisionPanel";
 import { PricePanel } from "~~/components/agenttrust/PricePanel";
 import { TradeActions } from "~~/components/agenttrust/TradeActions";
 import { type AnalysisServerInfo, useAnalysis } from "~~/hooks/agenttrust/useAnalysis";
+import { useTradeFlow } from "~~/hooks/agenttrust/useTradeFlow";
 import { analysisScenarios, defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
 import type { AnalysisResult, UserConditions } from "~~/lib/types";
+import scaffoldConfig from "~~/scaffold.config";
 
 type Scenario = (typeof analysisScenarios)[number]["id"];
 type Source = "live" | Scenario;
@@ -38,6 +40,51 @@ const Home = () => {
   const result = source === "live" ? state.result : simulated;
   const loading = source === "live" && state.status === "loading";
 
+  // ── T21b: trade flow (ARCHITECTURE.md 8.2). The page owns the state machine; TradeActions drives it. ──
+  const flow = useTradeFlow();
+  const { dispatch: flowDispatch, state: flowState } = flow;
+  const [analyzedFor, setAnalyzedFor] = useState<`0x${string}`>(zeroAddress);
+  const expectedChainId =
+    source === "live" && server ? server.chainId : (scaffoldConfig.targetNetworks[0]?.id ?? 31337);
+
+  // Feed each new analysis into the state machine. A same-requestId re-analysis continues the flow.
+  useEffect(() => {
+    if (!result) return;
+    if (flowState.analysis?.analysisId === result.analysisId) return;
+    const continuing =
+      flowState.status === "ANALYZING" && (flowState.requestId === null || flowState.requestId === result.requestId);
+    if (!continuing) {
+      flowDispatch({ type: "RESET" });
+      flowDispatch({ type: "ANALYZE_REQUESTED" });
+    }
+    flowDispatch({ type: "ANALYSIS_SUCCEEDED", result });
+    // A new market warning must be confirmed again (8.2).
+    if (result.decision.marketWarning) setAcknowledged(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result?.analysisId]);
+
+  useEffect(() => {
+    if (source === "live" && state.status === "error") flowDispatch({ type: "ANALYSIS_FAILED", error: state.message });
+  }, [source, state, flowDispatch]);
+
+  const reanalyze = useCallback(
+    (requestId?: `0x${string}`) => {
+      const user = address && isAddress(address) ? (address as `0x${string}`) : zeroAddress;
+      setAnalyzedFor(user);
+      if (source !== "live") {
+        setSimulated(mockAnalysis(source, conditions, nowUnixSeconds()));
+        return;
+      }
+      void analyzeLive(conditions, { userAddress: user, ...(requestId ? { requestId } : {}) });
+    },
+    [address, source, conditions, analyzeLive],
+  );
+
+  function acknowledge(value: boolean) {
+    setAcknowledged(value);
+    flowDispatch({ type: "MARKET_WARNING_ACKNOWLEDGED", acknowledged: value });
+  }
+
   function clearApproval() {
     setAcknowledged(false);
     setContinued(false);
@@ -55,6 +102,7 @@ const Home = () => {
     // before a wallet is connected. Signing still needs the wallet, and T20 re-analyses when the account changes.
     const connected = address && isAddress(address) ? (address as `0x${string}`) : null;
     if (!connected) setNotice("Analysis only. Connect your wallet to approve and sign a trade.");
+    setAnalyzedFor(connected ?? zeroAddress); // T21b: revalidate compares the signer with this address
     await analyzeLive(next, { userAddress: connected ?? zeroAddress });
   }
 
@@ -129,10 +177,18 @@ const Home = () => {
           <DecisionPanel
             result={result}
             acknowledged={acknowledged}
-            onAcknowledge={setAcknowledged}
+            onAcknowledge={acknowledge}
             onContinue={() => setContinued(true)}
           />
-          {continued && !loading && <TradeActions analysis={result} />}
+          {continued && (
+            <TradeActions
+              analysis={result}
+              flow={flow}
+              analyzedFor={source === "live" ? analyzedFor : ((address as `0x${string}` | undefined) ?? zeroAddress)}
+              expectedChainId={expectedChainId}
+              onReanalyze={reanalyze}
+            />
+          )}
         </div>
       ) : (
         <section className="card border border-dashed border-base-300 bg-base-100" aria-live="polite">
