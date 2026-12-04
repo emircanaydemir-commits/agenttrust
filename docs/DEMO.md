@@ -14,10 +14,10 @@ Target runtime: **3:30**. Capture the desktop at 720p or higher and record one t
 | 1:40–2:04 | Approve USDC, then sign the swap. Cut receipt wait at normal speed | The wallet asks for USDC allowance first, then for the swap signature. Before sending the swap, AgentTrust compares the minimum with TradeVault and simulates the call. The contract applies the limits again during execution. |
 | 2:04–2:18 | Confirmed receipt and its Sepolia Etherscan transaction | The receipt shows the WETH received. We open the matching Sepolia transaction to verify that it went through TradeVault and executed on Uniswap. |
 | 2:18–2:43 | Scene 3. Show the Foundry output with the caption “Executed as a deterministic test” | This next result was executed as a deterministic test. The contract accepts exactly the required minimum. When the router delivers one wei less, TradeVault reverts with InsufficientOutput and the user's USDC balance stays unchanged. |
-| 2:43–3:12 | Scene 4. Show Runner status below Onchain policy, run `yarn runner --once`, show the Activity log and its Sepolia Etherscan link, then revoke | The policy is active. This card shows today's spend and remaining budget. We run one round. All three agents must vote yes before a trade can go through. The activity log shows the result. Here's the transaction on Sepolia Etherscan. Revoke switches the policy back to inactive. |
+| 2:43–3:12 | Scene 4. Show Runner status and a real Activity log entry if available. Open the confirmed prior run on Sepolia Etherscan. Show revoke | This card shows today's spend and remaining budget. All three agents voted yes in this Sepolia run. The transaction shows five test USDC bought WETH sent directly to the user. Revoking the policy stops future agent trades. |
 | 3:12–3:30 | Return to the result. Highlight the quote, the user's limits and the chain receipt | AgentTrust makes the decision visible, then enforces the trade limits in TradeVault. Our integration uses Uniswap v3 QuoterV2 for quotes and SwapRouter02 to execute the same route. Everything shown here uses test funds. |
 
-For Scene 4, use Cuma's verified recording or an end-to-end run on a T25-enabled deployment. Label local footage as local and show an explorer link only for a real Sepolia transaction. If the activity log is labeled “Simulated log”, identify it as sample data. If the only available footage is simulated or the run cannot be verified, omit the segment and use the remaining **3:01** cut. Keep the wallet approval and the swap signature visible even when receipt waits are trimmed.
+For Scene 4, show the [confirmed Sepolia autonomous trade](https://sepolia.etherscan.io/tx/0xd8a7dfa541943db0c64eaf1a933d1eb0a71c928c8cf8f3a97e43916a49b84e9e) as a prior run. If its real Activity log entry is available, show it before opening the transaction. Label local footage as local and show an explorer link only for a real Sepolia transaction. If the activity log is labeled “Simulated log”, identify it as sample data. Keep the wallet approval and the swap signature visible even when receipt waits are trimmed.
 
 ## Recording checklist
 
@@ -30,7 +30,7 @@ For Scene 4, use Cuma's verified recording or an end-to-end run on a T25-enabled
 - **No secrets visible:** Close all `.env` files and clear terminal scrollback so `RPC_URL`, API keys, seed phrases, and private keys **never** appear on screen.
 
 ### Video rules & export check
-- **Final duration:** Exported video must be **2:00–4:00** (target **3:30**; **3:01** fallback without Scene 4).
+- **Final duration:** Exported video must be **2:00–4:00** (target **3:30** with Scene 4).
 - **Resolution & capture:** Desktop screen recording at **720p or higher** (`1280×720+`) — **no phone camera recording**.
 - **Speed:** **Normal playback speed (1×)** throughout — trim idle waits cleanly without speeding up.
 - **Audio:** **One team member's own voice** in English — **no AI or TTS narration**.
@@ -41,7 +41,7 @@ For Scene 4, use Cuma's verified recording or an end-to-end run on a T25-enabled
 2. **Scene 2 — Cost veto (`0:58–1:20`):** Set max price below the fresh Sepolia pool quote (e.g. `45,000` when quote is ~`47,000`) → `NO_TRADE` (`COST_VETO`), no wallet prompt.
 3. **Scene 1 — Successful swap (`1:20–2:18`):** Start with `0` USDC allowance to `TradeVault`; raise max price to about 5% above the fresh quote → `PROPOSED` → approve exact `5` USDC → sign `executeBuy` → confirmed receipt + Sepolia Etherscan tx.
 4. **Scene 3 — Contract protection (`2:18–2:43`):** Clean terminal in `packages/foundry` ready for `forge test -vv --match-test test_Demo` (caption: *"Executed as a deterministic test"*).
-5. **Scene 4 — Autonomous mode (`2:43–3:12`, optional):** Start on `/autonomous` with **no active policy** (`Inactive`) → approve USDC + `setAgentPolicy` (`Active`) → run `yarn runner --once` from the repo root → show the executed round below Revoke and open its Sepolia Etherscan link → click **Revoke** (`Inactive`). *(Label local footage as local; if omitted, use the 3:01 cut.)*
+5. **Scene 4 — Autonomous mode (`2:43–3:12`):** Start on `/autonomous` with **no active policy** (`Inactive`) → approve USDC + `setAgentPolicy` (`Active`) → run `yarn runner --once` from the repo root → show the real executed round when available and open the confirmed prior transaction on Sepolia Etherscan → click **Revoke** (`Inactive`). *(Label local footage as local.)*
 
 ## Scene 1 — Successful Swap
 
