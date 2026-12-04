@@ -77,9 +77,10 @@ during the event. The first commit is the unmodified Scaffold-ETH 2 template (De
 
 | | |
 |---|---|
-| TradeVault (verified source) | [`0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1`](https://sepolia.etherscan.io/address/0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1#code) |
+| TradeVault (current: manual + autonomous mode, verified source) | [`0x2EC3A3051b8B9aC488d145a0B8c8Da100318Ec97`](https://sepolia.etherscan.io/address/0x2EC3A3051b8B9aC488d145a0B8c8Da100318Ec97#code) ([deploy tx](https://sepolia.etherscan.io/tx/0xfbc1758473b2d236c8b60996e74dfa35bad897ad026c2b2206968282c432cdca)) |
+| TradeVault (first version: manual mode only, verified source) | [`0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1`](https://sepolia.etherscan.io/address/0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1#code) |
 | Deploy script | [`packages/foundry/script/DeployTradeVault.s.sol`](packages/foundry/script/DeployTradeVault.s.sol) |
-| Sample swap through TradeVault | [`executeBuy` tx](https://sepolia.etherscan.io/tx/0xab3a1f7ca7faa30a4b0bf98f1c1307c98526a0877509a47f4c504eb091bc4d1a): 5 USDC → 0.000105629376618897 WETH; on-chain minimum 0.000104573082852709 WETH (quote − 1%) |
+| Sample swap through the first TradeVault | [`executeBuy` tx](https://sepolia.etherscan.io/tx/0xab3a1f7ca7faa30a4b0bf98f1c1307c98526a0877509a47f4c504eb091bc4d1a): 5 USDC → 0.000105629376618897 WETH; on-chain minimum 0.000104573082852709 WETH (quote − 1%) |
 
 The Sepolia test pool prices ETH at about 47,000 USDC. That is a testnet value, not the market price.
 For the sample swap the max price was set 2% above the fresh quote, and TradeVault checked the price floor, slippage, deadline and request ID on-chain.
