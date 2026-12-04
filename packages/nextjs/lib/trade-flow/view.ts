@@ -23,6 +23,13 @@ export interface TradeView {
   showReanalyze: boolean;
 }
 
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
+
+/** Returns the connected wallet address at analysis time, or the zero address when disconnected. */
+export function walletAtAnalysis(address: string | undefined): `0x${string}` {
+  return typeof address === "string" && /^0x[0-9a-fA-F]{40}$/.test(address) ? (address as `0x${string}`) : ZERO_ADDRESS;
+}
+
 export function canSign(status: TradeFlowStatus, g: TradeGuards): boolean {
   return (
     status === "AWAITING_SIGNATURE" &&
