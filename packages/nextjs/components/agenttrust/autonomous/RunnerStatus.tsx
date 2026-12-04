@@ -86,12 +86,25 @@ export function formatDuration(seconds: number): string {
 
 const usdc = (v: bigint) => `${formatUnits(v, USDC_DECIMALS)} USDC`;
 
-export function RunnerStatus({ user, refreshMs = 10_000 }: { user?: Address; refreshMs?: number }) {
+/**
+ * @param user policy owner; defaults to the connected wallet.
+ * @param vaultAddress optional TradeVault override (e.g. a T25 deployment not yet in deployedContracts.ts).
+ */
+export function RunnerStatus({
+  user,
+  vaultAddress,
+  refreshMs = 10_000,
+}: {
+  user?: Address;
+  vaultAddress?: Address;
+  refreshMs?: number;
+}) {
   const { address } = useAccount();
   const chainId = useChainId();
   const owner = user ?? address;
   const vault: Address | undefined =
-    chainId === hardhat.id || chainId === sepolia.id ? contracts?.[chainId]?.TradeVault?.address : undefined;
+    vaultAddress ??
+    (chainId === hardhat.id || chainId === sepolia.id ? contracts?.[chainId]?.TradeVault?.address : undefined);
 
   const [now, setNow] = useState(nowUnixSeconds());
   useEffect(() => {
