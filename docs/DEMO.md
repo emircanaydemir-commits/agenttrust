@@ -19,6 +19,30 @@ Target runtime: **3:30**. Capture the desktop at 720p or higher and record one t
 
 For Scene 4, use Cuma's verified recording or an end-to-end run on a T25-enabled deployment. Label local footage as local. If that run is unavailable, omit that segment and use the remaining **3:01** cut. Keep the wallet approval and the swap signature visible even when receipt waits are trimmed.
 
+## Recording checklist
+
+### Before hitting record
+- **Wallet:** Dedicated **test account only** in MetaMask (never a mainnet/personal wallet).
+- **Network & config:** MetaMask and app on **Ethereum Sepolia** (`chainId 11155111`, `NEXT_PUBLIC_CHAIN_ID=11155111`, `USE_MOCKS=false`).
+- **Balances:** Test ETH for gas in the user wallet (and agent test wallet if recording Scene 4) plus ≥10 test Sepolia USDC.
+- **Display & audio:** Browser / capture area at **1280×720 or higher**, single speaker in English, normal playback speed.
+- **Clean screen:** Turn on Do Not Disturb (all OS/browser notifications off), close unrelated tabs and bookmarks.
+- **No secrets visible:** Close all `.env` files and clear terminal scrollback so `RPC_URL`, API keys, seed phrases, and private keys **never** appear on screen.
+
+### Video rules & export check
+- **Final duration:** Exported video must be **2:00–4:00** (target **3:30**; **3:01** fallback without Scene 4).
+- **Resolution & capture:** Desktop screen recording at **720p or higher** (`1280×720+`) — **no phone camera recording**.
+- **Speed:** **Normal playback speed (1×)** throughout — trim idle waits cleanly without speeding up.
+- **Audio:** **One team member's own voice** in English — **no AI or TTS narration**.
+- **Export verification:** Confirm the final exported file meets all rules above ([ETHGlobal video guidelines](https://ethglobal.com/events/agenticmarkets/info/details)).
+
+### Scene order & starting states
+1. **Intro & live price comparison (`0:00–0:58`):** Open `/` on Sepolia with the trade form visible; enter `5` USDC and `High` risk profile.
+2. **Scene 2 — Cost veto (`0:58–1:20`):** Set max price below the fresh Sepolia pool quote (e.g. `45,000` when quote is ~`47,000`) → `NO_TRADE` (`COST_VETO`), no wallet prompt.
+3. **Scene 1 — Successful swap (`1:20–2:18`):** Start with `0` USDC allowance to `TradeVault`; raise max price above the fresh quote → `PROPOSED` → approve exact `5` USDC → sign `executeBuy` → confirmed receipt + Sepolia Etherscan tx.
+4. **Scene 3 — Contract protection (`2:18–2:43`):** Clean terminal in `packages/foundry` ready for `forge test -vv --match-test test_Demo` (caption: *"Executed as a deterministic test"*).
+5. **Scene 4 — Autonomous mode (`2:43–3:12`, optional):** Start on `/autonomous` with **no active policy** (`Inactive`) → approve USDC + `setAgentPolicy` (`Active`) → show runner `executeBuyFor` activity log & tx → click **Revoke** (`Inactive`). *(Label local footage as local; if omitted, use the 3:01 cut.)*
+
 ## Scene 1 — Successful Swap
 
 - On Sepolia, enter 5 test USDC and use the **High** risk profile for the recorded demo. Set the maximum price above the current pool quote and use 1% slippage. Reanalyze and continue only if the live result is `PROPOSED`.
@@ -84,9 +108,9 @@ Measured across 21 passing tests (`TradeVaultTest` 17 + `PriceMathTest` 4) with 
 
 _Outline for video recording (details and live tx links to be filled once T26/T27 are wired on Sepolia)._
 
-1. **Policy setup:** On `/autonomous`, the user sets the agent wallet address, per-trade limit, daily UTC limit, max USDC/ETH price, max slippage (BPS), and expiry (`validUntil`), then signs two transactions: `USDC.approve(TradeVault, budget)` and `TradeVault.setAgentPolicy(policy)`.
+1. **Policy setup:** On `/autonomous`, the user sets the agent wallet address, per-trade limit, daily UTC limit, max USDC/ETH price, max slippage % (stored on-chain in BPS), and expiry (`validUntil`), then signs two transactions: `USDC.approve(TradeVault, budget)` and `TradeVault.setAgentPolicy(policy)`.
 2. **Unanimous 3-agent gate:** The runner (`yarn runner`) checks the on-chain policy and runs analysis in `autonomous` mode. A trade executes **only when Market, Risk, and Cost all vote `YES`** (unlike manual mode, a Market `NO`/`ABSTAIN` blocks with `MARKET_REQUIRED`). On `PROPOSED`, the agent simulates and submits `TradeVault.executeBuyFor(user, buyParams)`. USDC is pulled from the user and WETH goes directly to the user; the agent wallet never holds tokens.
 3. **Contract rejection on limit breach:** Any call exceeding `maxAmountPerTrade`, the daily UTC `dailyLimit`, or passing looser price/slippage than the policy is rejected on-chain with `PolicyLimitExceeded` (covered in `TradeVaultAutonomous.t.sol` and the Sepolia fork test `TradeVaultFork.t.sol`).
 4. **Immediate stop via revoke:** Clicking **Revoke** calls `TradeVault.revokeAgent()` (works even while paused), clearing the policy and emitting `AgentRevoked`; any further `executeBuyFor` call reverts with `NotAuthorizedAgent`.
 
-> **Demo transparency note (`ARCHITECTURE.md` 10.5):** Live market conditions may not yield `PROPOSED` during recording. If demo conditions are widened (e.g., higher risk profile or testnet pool max price), state this explicitly in the video.
+> **Demo transparency note (`ARCHITECTURE.md` 10.5):** Live market conditions may not yield `PROPOSED` during recording. If demo conditions are widened (e.g., higher risk profile or setting the policy max price ~5% above the fresh quote), state this explicitly in the video.
