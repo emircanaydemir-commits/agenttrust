@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getServerEnv } from "~~/lib/env";
+import { EnvConfigError, parseServerEnv } from "~~/lib/env";
 import { nowUnixSeconds } from "~~/lib/time";
 
 export const runtime = "nodejs";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 /** GET /api/health: configuration summary only. Never returns keys, RPC URLs or other secrets. */
 export async function GET() {
   try {
-    const env = getServerEnv();
+    const env = parseServerEnv(process.env);
     return NextResponse.json(
       {
         ok: true,
@@ -22,7 +22,11 @@ export async function GET() {
       },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
-    return NextResponse.json({ ok: false, error: "INVALID_CONFIG" }, { status: 500 });
+  } catch (error) {
+    const invalid = error instanceof EnvConfigError ? [...error.invalid] : [];
+    return NextResponse.json(
+      { ok: false, error: "INVALID_CONFIG", invalid },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
   }
 }
