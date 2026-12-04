@@ -230,6 +230,9 @@ export default function AutonomousPage() {
           )}
         </section>
       )}
+      <p className="m-0 text-sm" role="note">
+        Manual USDC approvals share this allowance and can change the autonomous budget.
+      </p>
       <PolicyForm
         busy={busy}
         disabled={!ready || configured}
