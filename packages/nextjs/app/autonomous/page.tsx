@@ -10,6 +10,7 @@ import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomou
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
+import { readPolicyAllowanceAtBlock } from "~~/lib/policy-allowance";
 import { contracts } from "~~/utils/scaffold-eth/contract";
 
 const policyAbi = parseAbi([
@@ -29,7 +30,7 @@ export default function AutonomousPage() {
   const vault =
     chainId === hardhat.id || chainId === sepolia.id ? contracts?.[chainId]?.TradeVault?.address : undefined;
   const context = `${chainId}:${address ?? ""}:${vault ?? ""}`;
-  const [approved, setApproved] = useState<{ context: string; draft: PolicyDraft } | null>(null);
+  const [approved, setApproved] = useState<{ context: string; draft: PolicyDraft; blockNumber: bigint } | null>(null);
   const [feedback, setFeedback] = useState<{ context: string; text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -49,7 +50,7 @@ export default function AutonomousPage() {
 
   const ready = Boolean(address && vault && client && policy);
   const configured = Boolean(policy && policy[0] !== zeroAddress);
-  const savedDraft = approved?.context === context ? approved.draft : null;
+  const approval = approved?.context === context ? approved : null;
   const message = feedback?.context === context ? feedback : null;
 
   function checkWallet() {
@@ -96,14 +97,27 @@ export default function AutonomousPage() {
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") throw new Error("The USDC approval reverted.");
+      const allowance = await readPolicyAllowanceAtBlock(
+        blockNumber =>
+          client.readContract({
+            address: token,
+            abi: erc20Abi,
+            functionName: "allowance",
+            args: [address, vault],
+            blockNumber,
+          }),
+        receipt.blockNumber,
+      );
+      if (allowance !== draft.budget) throw new Error("The confirmed USDC allowance does not match the policy budget.");
       checkWallet();
-      setApproved({ context, draft });
+      setApproved({ context, draft, blockNumber: receipt.blockNumber });
       setFeedback({ context, text: "USDC allowance confirmed. Sign the policy to authorize the agent.", error: false });
     });
   }
 
   async function setPolicy() {
-    if (!ready || !address || !vault || !client || !savedDraft || configured) return;
+    if (!ready || !address || !vault || !client || !approval || configured) return;
+    const { draft: savedDraft } = approval;
     await run(async () => {
       if (savedDraft.policy.validUntil <= BigInt(Math.floor(Date.now() / 1000))) {
         setApproved(null);
@@ -117,12 +131,23 @@ export default function AutonomousPage() {
         await refetch();
         throw new Error("Revoke the existing policy before setting a new one.");
       }
-      const allowance = await client.readContract({
-        address: token,
-        abi: erc20Abi,
-        functionName: "allowance",
-        args: [address, vault],
-      });
+      const head = await client.getBlockNumber({ cacheTime: 0 });
+      if (head < approval.blockNumber) {
+        throw new Error(
+          "The network is still catching up to the approval. Wait briefly and try setting the policy again.",
+        );
+      }
+      const allowance = await readPolicyAllowanceAtBlock(
+        blockNumber =>
+          client.readContract({
+            address: token,
+            abi: erc20Abi,
+            functionName: "allowance",
+            args: [address, vault],
+            blockNumber,
+          }),
+        head,
+      );
       if (allowance !== savedDraft.budget) {
         setApproved(null);
         throw new Error("USDC allowance changed. Approve the exact budget again before setting the policy.");
@@ -208,10 +233,13 @@ export default function AutonomousPage() {
         </section>
       )}
       <RunnerStatus />
+      <p className="m-0 text-sm" role="note">
+        Manual USDC approvals share this allowance and can change the autonomous budget.
+      </p>
       <PolicyForm
         busy={busy}
         disabled={!ready || configured}
-        canSet={Boolean(savedDraft)}
+        canSet={Boolean(approval)}
         onApprove={approve}
         onSet={setPolicy}
         onEdit={() => {
