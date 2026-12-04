@@ -81,12 +81,26 @@ const schema = z
 
 export type ServerEnv = z.infer<typeof schema>;
 
+/** Thrown by parseServerEnv; carries only invalid/missing variable names, never their values. */
+export class EnvConfigError extends Error {
+  readonly invalid: readonly string[];
+
+  constructor(invalid: readonly string[], message: string) {
+    super(message);
+    this.name = "EnvConfigError";
+    this.invalid = invalid;
+  }
+}
+
 /** Parse an env-like object. Throws one Error listing every invalid/missing variable (values are never printed). */
 export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
   const result = schema.safeParse(source);
   if (!result.success) {
+    const invalid = Array.from(
+      new Set(result.error.issues.map(i => (i.path.length > 0 ? String(i.path[0]) : "")).filter(Boolean)),
+    );
     const lines = result.error.issues.map(i => `  - ${i.path.join(".") || "(env)"}: ${i.message}`);
-    throw new Error(`Invalid environment configuration:\n${lines.join("\n")}`);
+    throw new EnvConfigError(invalid, `Invalid environment configuration:\n${lines.join("\n")}`);
   }
   return result.data;
 }
