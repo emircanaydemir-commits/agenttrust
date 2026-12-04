@@ -66,6 +66,44 @@ limits onchain.
 - [docs/SCOPE.md](docs/SCOPE.md) — product scope and rules
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture
 - [FEEDBACK.md](FEEDBACK.md) — Uniswap developer feedback
+- [docs/planning/](docs/planning/) — task plan, day plan and AI prompts
+
+## Use of AI tools
+
+We used AI coding assistants throughout the project, in a spec-driven way. The team wrote the specs,
+split the work into numbered tasks (T01, T02, …) and reviewed every change. The AI tools helped
+write the code, tests and docs for each task.
+
+**How we directed the AI**
+
+1. **Specs (team-written):** [docs/SCOPE.md](docs/SCOPE.md) (product rules) and
+   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (file layout, types, contract interface, price math).
+2. **Task plan:** [docs/planning/TASKS.md](docs/planning/TASKS.md) assigns each task to a team member and
+   lists the files it may touch, the steps, the required test and the evidence.
+   [docs/planning/DAY_PLAN.md](docs/planning/DAY_PLAN.md) is the schedule.
+3. **Prompts:** each member gave their AI assistant a prompt built from the task entry. The prompts
+   published so far are in [docs/planning/prompts/](docs/planning/prompts/), one file per member;
+   prompts from later tasks are added as the tasks finish.
+4. **Agent instructions:** [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) hold the repo rules the
+   assistants must follow (no secrets, test wallets only, small commits, no commit-date changes).
+   [opencode.json](opencode.json) configures the docs lookup tool.
+5. **Human review:** changes land through pull requests. Where possible, another team member
+   reviews and tests a PR before it is merged.
+
+**What the team did without AI:** team members made the product and scope decisions, chose the network,
+pool and fee tier, and authorized every wallet action (faucets, approvals, and signing each on-chain
+transaction in MetaMask). AI assistants helped implement and test changes and supported some PR reviews;
+team members kept responsibility for approvals and merges. The demo video is narrated by a team member
+in their own voice (no AI voiceover or TTS).
+
+**Tools by member**
+
+| Member | AI tools | Main areas where AI assisted |
+|---|---|---|
+| Emircan Aydemir | Claude Code | Repo setup, shared types, TypeScript price math, decision engine, market data, Uniswap quote adapter, `/api/analyze`, live analysis UI, Sepolia deploys and swap scripts (`docs/scripts/`), autonomous runner, PR reviews, task prompts for the team, docs |
+| Enes Çeçen | Claude Code | Pre-sign revalidation, signed trade flow, autonomous status and activity log UI, Uniswap feedback (`FEEDBACK.md`), PR reviews |
+| Cuma Aksoy | Google Antigravity CLI (Gemini) | Contract interfaces, PriceMath, TradeVault and SwapRouter02 adapter with tests, Sepolia fork tests, contract hooks and trade actions UI, autonomous policy functions, autonomous log store and API, demo scenes, PR reviews |
+| Yılmaz Doğan | Codex (ChatGPT) | Market/Risk/Cost agents, analysis and approval UI, trade flow reducer, autonomous policy UI, README sections, demo video script, PR reviews. ImageGen: logo drafts before kickoff (not used anywhere), and after kickoff a cover image draft made from a shield sketch we supplied. The cover draft is not in the repository; if a cover image appears on the submission page, it is this AI-generated draft. |
 
 ## Pre-hackathon planning disclosure
 
@@ -74,7 +112,9 @@ Before hacking started (Dec 3, 20:00 TRT) our team wrote **planning documents on
 - Product scope and rules → [docs/SCOPE.md](docs/SCOPE.md)
 - Architecture plan → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It includes draft TypeScript type
   definitions, a draft `ITradeVault` interface and the price-math formulas.
-- A task / time plan (not in this repo).
+- A task plan → [docs/planning/TASKS.md](docs/planning/TASKS.md) and a day-by-day plan →
+  [docs/planning/DAY_PLAN.md](docs/planning/DAY_PLAN.md). Added to the repo on Dec 4 unchanged, so the
+  full planning record is public (see [Use of AI tools](#use-of-ai-tools)).
 
 We also prepared, without writing project code:
 
@@ -120,7 +160,22 @@ Example direct swap of 5 USDC for 105629651493323 wei WETH on Sepolia:
 The Sepolia test pool quoted approximately 47,000 USDC per ETH. That reflects testnet liquidity and
 can differ substantially from the market price.
 
-_Links to the exact contracts and lines of code will be added here._
+Where the Uniswap integration lives (links pinned to a commit):
+
+- [`SwapRouter02Adapter.sol` L27–L43](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/foundry/contracts/adapters/SwapRouter02Adapter.sol#L27-L43):
+  the swap call, `SwapRouter02.exactInputSingle` (USDC → WETH, fee 500) with the on-chain minimum output.
+- [`TradeVault.sol` L120–L122](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/foundry/contracts/TradeVault.sol#L120-L122)
+  and [L141–L144](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/foundry/contracts/TradeVault.sol#L141-L144):
+  the vault computes `effectiveMinOut` from the user's limits, approves exactly `amountIn` to SwapRouter02,
+  swaps, and resets the router allowance to 0. Manual (`executeBuy`) and autonomous (`executeBuyFor`) trades share this path.
+- [`ISwapRouter02.sol`](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/foundry/contracts/interfaces/ISwapRouter02.sol):
+  the minimal SwapRouter02 interface.
+- [`docs/scripts/t04-direct-swap.sh`](docs/scripts/t04-direct-swap.sh): QuoterV2 quote plus a direct
+  SwapRouter02 swap with `cast`.
+
+- [`quote.ts` L117–L131](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/nextjs/lib/uniswap/quote.ts#L117-L131):
+  the QuoterV2 quote, `quoteExactInputSingle` called with `eth_call` (viem `simulateContract`) on the same route
+  as the swap (USDC → WETH, fee 500, `sqrtPriceLimitX96 = 0`).
 
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan
