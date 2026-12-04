@@ -12,9 +12,11 @@ function readDecimal(value: FormDataEntryValue | null, decimals: number): bigint
 export function ConditionsForm({
   initial,
   onAnalyze,
+  busy = false,
 }: {
   initial: UserConditions;
   onAnalyze: (conditions: UserConditions) => void;
+  busy?: boolean;
 }) {
   const [error, setError] = useState("");
 
@@ -104,8 +106,9 @@ export function ConditionsForm({
             {error}
           </p>
         )}
-        <button className="btn btn-primary self-start" type="submit">
-          Analyze
+        <button className="btn btn-primary self-start" type="submit" disabled={busy}>
+          {busy && <span className="loading loading-spinner loading-sm" aria-hidden="true" />}
+          {busy ? "Analyzing…" : "Analyze"}
         </button>
       </div>
     </form>

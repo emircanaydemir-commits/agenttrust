@@ -1,4 +1,5 @@
 import { MAX_MARKET_DATA_AGE_S, RISK_RANGE_LIMIT_BPS } from "~~/lib/constants";
+import { formatBps } from "~~/lib/format";
 import type { AgentResult, MarketSnapshot, RiskProfile } from "~~/lib/types";
 
 export function risk(snapshot: MarketSnapshot | null, profile: RiskProfile, now: number): AgentResult {
@@ -34,6 +35,8 @@ export function risk(snapshot: MarketSnapshot | null, profile: RiskProfile, now:
     metrics: { limitBps, range24hBps: range24hBps.toString() },
     vote: withinLimit ? "YES" : "NO",
     reasonCode: withinLimit ? "OK" : "RISK_VETO",
-    reasonFacts: [`24h range: ${range24hBps} BPS. ${profile} limit: ${limitBps} BPS.`],
+    reasonFacts: [
+      `24h range: ${formatBps(range24hBps.toString())}. ${profile[0].toUpperCase()}${profile.slice(1)} profile limit: ${formatBps(limitBps)}.`,
+    ],
   };
 }

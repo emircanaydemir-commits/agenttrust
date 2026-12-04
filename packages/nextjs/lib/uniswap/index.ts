@@ -1,6 +1,6 @@
 import { getUniswapConfig } from "./config";
 import { createMockQuoteProvider } from "./mock";
-import { type QuoteProvider, type QuoteRoute, createUniswapQuoteProvider } from "./quote";
+import { QuoteError, type QuoteProvider, type QuoteRoute, createUniswapQuoteProvider } from "./quote";
 import { createPublicClient, http } from "viem";
 import { getServerEnv } from "~~/lib/env";
 
@@ -9,6 +9,7 @@ export * from "./quote";
 /**
  * Builds the quote route from env and checks it against the official addresses in config.ts.
  * Any mismatch is a configuration error: we never quote on a route we did not verify.
+ * Throws QuoteError("QUOTE_UNAVAILABLE") so callers can treat it as a known quote issue.
  */
 export function resolveQuoteRoute(env: {
   NEXT_PUBLIC_CHAIN_ID?: number;
@@ -18,7 +19,8 @@ export function resolveQuoteRoute(env: {
   QUOTER_V2_ADDRESS?: string;
 }): QuoteRoute {
   const config = env.NEXT_PUBLIC_CHAIN_ID === undefined ? undefined : getUniswapConfig(env.NEXT_PUBLIC_CHAIN_ID);
-  if (!config) throw new Error(`Unsupported chain for quotes: ${env.NEXT_PUBLIC_CHAIN_ID ?? "unset"}`);
+  if (!config)
+    throw new QuoteError("QUOTE_UNAVAILABLE", `Unsupported chain for quotes: ${env.NEXT_PUBLIC_CHAIN_ID ?? "unset"}`);
 
   const same = (a: string | undefined, b: string) => a !== undefined && a.toLowerCase() === b.toLowerCase();
   const mismatched = [
@@ -28,7 +30,10 @@ export function resolveQuoteRoute(env: {
     same(env.QUOTER_V2_ADDRESS, config.quoterV2) ? null : "QUOTER_V2_ADDRESS",
   ].filter(Boolean);
   if (mismatched.length > 0) {
-    throw new Error(`Env does not match lib/uniswap/config.ts for chain ${config.chainId}: ${mismatched.join(", ")}`);
+    throw new QuoteError(
+      "QUOTE_UNAVAILABLE",
+      `Env does not match lib/uniswap/config.ts for chain ${config.chainId}: ${mismatched.join(", ")}`,
+    );
   }
   return {
     chainId: config.chainId,
@@ -40,13 +45,24 @@ export function resolveQuoteRoute(env: {
 }
 
 function hexAddress(value: string): `0x${string}` {
-  if (!/^0x[0-9a-fA-F]{40}$/.test(value)) throw new Error(`Invalid address in lib/uniswap/config.ts: ${value}`);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(value)) {
+    throw new QuoteError("QUOTE_UNAVAILABLE", `Invalid address in lib/uniswap/config.ts: ${value}`);
+  }
   return value as `0x${string}`;
 }
 
 let provider: QuoteProvider | null = null;
 
-/** Server side only (RPC_URL may hold a provider key). Singleton. USE_MOCKS=true -> mock quotes. */
+/** A provider whose every quote fails with the given error: analyze turns it into a data issue (NO_TRADE). */
+export function createUnavailableQuoteProvider(error: QuoteError): QuoteProvider {
+  return { getQuote: () => Promise.reject(error) };
+}
+
+/**
+ * Server side only (RPC_URL may hold a provider key). Singleton. USE_MOCKS=true -> mock quotes.
+ * A route config error (QuoteError) does not throw here: it yields a provider that always fails,
+ * so /api/analyze answers 200 NO_TRADE + QUOTE_UNAVAILABLE instead of 500. Other errors still throw.
+ */
 export function getQuoteProvider(): QuoteProvider {
   if (provider) return provider;
   const env = getServerEnv();
@@ -54,7 +70,16 @@ export function getQuoteProvider(): QuoteProvider {
     provider = createMockQuoteProvider();
     return provider;
   }
-  const route = resolveQuoteRoute(env);
+  let route: QuoteRoute;
+  try {
+    route = resolveQuoteRoute(env);
+  } catch (error) {
+    if (!(error instanceof QuoteError)) throw error;
+    // Message lists only variable names, never values.
+    console.error("[uniswap] quote route config error:", error.message);
+    provider = createUnavailableQuoteProvider(error);
+    return provider;
+  }
   const client = createPublicClient({ transport: http(env.RPC_URL, { timeout: 5_000, retryCount: 1 }) });
   provider = createUniswapQuoteProvider({ client, route });
   return provider;

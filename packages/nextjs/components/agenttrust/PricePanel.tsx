@@ -1,5 +1,4 @@
-import { formatUnits } from "viem";
-import { PRICE_X6_DECIMALS, PRICE_X8_DECIMALS } from "~~/lib/constants";
+import { formatUsdPerEth, formatUsdcPerEth } from "~~/lib/format";
 import type { AnalysisResult } from "~~/lib/types";
 
 export function PricePanel({ market, quote }: Pick<AnalysisResult, "market" | "quote">) {
@@ -12,13 +11,13 @@ export function PricePanel({ market, quote }: Pick<AnalysisResult, "market" | "q
         <div>
           <dt className="text-sm text-base-content/70">Market price{marketSource}</dt>
           <dd className="break-all text-xl font-semibold tabular-nums">
-            {market ? `$${formatUnits(BigInt(market.priceUsdX8), PRICE_X8_DECIMALS)} USD / ETH` : "Unavailable"}
+            {market ? `${formatUsdPerEth(market.priceUsdX8)} USD / ETH` : "Unavailable"}
           </dd>
         </div>
         <div>
           <dt className="text-sm text-base-content/70">Quoted buy price (Uniswap testnet pool){quoteSource}</dt>
           <dd className="break-all text-xl font-semibold tabular-nums">
-            {quote ? `${formatUnits(BigInt(quote.quotedUsdcPerEthX6), PRICE_X6_DECIMALS)} USDC / ETH` : "Unavailable"}
+            {quote ? formatUsdcPerEth(quote.quotedUsdcPerEthX6) : "Unavailable"}
           </dd>
           <dd className="mt-1 text-sm text-base-content/70">
             Testnet pool prices can differ a lot from the market price.

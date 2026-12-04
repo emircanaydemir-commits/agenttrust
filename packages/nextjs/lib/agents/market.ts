@@ -1,4 +1,5 @@
 import { MARKET_MAX_ABS_CHANGE_24H_BPS, MAX_MARKET_DATA_AGE_S } from "~~/lib/constants";
+import { formatBps } from "~~/lib/format";
 import type { AgentResult, MarketSnapshot } from "~~/lib/types";
 
 const limitBps = MARKET_MAX_ABS_CHANGE_24H_BPS;
@@ -27,6 +28,6 @@ export function market(snapshot: MarketSnapshot | null, now: number): AgentResul
     ...base,
     vote: withinLimit ? "YES" : "NO",
     reasonCode: "OK",
-    reasonFacts: [`24h change: ${snapshot.change24hBps} BPS. Allowed range: ±${limitBps} BPS.`],
+    reasonFacts: [`24h change: ${formatBps(snapshot.change24hBps)}. Allowed range: ±${formatBps(limitBps)}.`],
   };
 }
