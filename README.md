@@ -34,6 +34,29 @@ yarn start      # terminal 3: http://localhost:3000
 
 Tests: `yarn foundry:test` (contracts) · `yarn vitest` (TypeScript, in packages/nextjs).
 
+## Run the autonomous runner
+
+Run the process locally from the repo root. Give the agent a policy on `/autonomous`, then keep its
+test-wallet configuration in the untracked `packages/nextjs/.env.local`. In addition to the app's
+network and Uniswap settings, configure these runner variables:
+
+- `AGENT_PRIVATE_KEY` — dedicated test agent wallet key.
+- `RUNNER_USER` — wallet address that owns the onchain policy.
+- `RUNNER_RISK_PROFILE` — risk profile used for autonomous analysis.
+- `RUNNER_AMOUNT_USDC6` — runner-side per-trade amount cap in raw six-decimal USDC units.
+- `MAX_TRADES_PER_RUN` — maximum trades before the runner exits.
+- `POLL_INTERVAL_S`, `COOLDOWN_S` — polling interval and cooldown in seconds.
+
+```bash
+yarn runner
+yarn runner --once
+```
+
+The first command polls until the trade cap is reached or you stop it. The second runs one round,
+which can submit a trade if the policy and agent votes allow it. The agent wallet holds test ETH for
+gas only. USDC comes from the user and WETH goes directly to them. TradeVault enforces the policy
+limits onchain.
+
 ## Architecture
 
 - The Next.js interface collects trade conditions and shows analysis and transaction results.
