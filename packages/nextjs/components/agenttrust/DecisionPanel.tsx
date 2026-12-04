@@ -29,7 +29,7 @@ export function DecisionPanel({
           <h2 className="card-title">Decision</h2>
           <span className={`badge ${proposed ? "badge-success" : "badge-error"}`}>{decision}</span>
         </div>
-        <p>{result.explanation.text}</p>
+        <p className="whitespace-pre-line">{result.explanation.text}</p>
         {reasonCodes.length > 0 && (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {reasonCodes.map(code => (

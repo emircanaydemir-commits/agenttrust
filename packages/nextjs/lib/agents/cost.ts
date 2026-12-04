@@ -1,4 +1,5 @@
 import { MAX_SLIPPAGE_BPS } from "~~/lib/constants";
+import { formatUsdcPerEth, formatWeth } from "~~/lib/format";
 import { priceFloorMinOut, quotedUsdcPerEthX6, userApprovedMinOut } from "~~/lib/pricing/math";
 import type { AgentResult, Quote, UserConditions } from "~~/lib/types";
 
@@ -67,8 +68,8 @@ export function cost(quote: Quote | null, conditions: UserConditions, now: numbe
       userApprovedMinOutWethWei: userApproved.toString(),
     },
     reasonFacts: [
-      `Quoted price: ${quotedPrice} X6. Price limit: ${maxPrice} X6.`,
-      `Quoted output: ${quoteOut} wei. Price-floor minimum: ${priceFloor} wei.`,
+      `Quoted price: ${formatUsdcPerEth(quotedPrice)}. Price limit: ${formatUsdcPerEth(maxPrice)}.`,
+      `Quoted output: ${formatWeth(quoteOut)}. Price-floor minimum: ${formatWeth(priceFloor)}.`,
     ],
   };
 }

@@ -2,9 +2,10 @@
 
 ## What it does
 
-A multi-agent trading assistant that evaluates a USDC -> WETH buy with three specialist agents
-(Market, Risk, Cost), explains the decision transparently, and executes the swap on a Uniswap
-testnet only with the user's approval. The TradeVault contract enforces the user's limits on-chain.
+AgentTrust evaluates USDC-to-WETH buys on Ethereum Sepolia. Its live analysis combines CoinGecko
+market data with a Uniswap v3 QuoterV2 quote. The Market, Risk, and Cost agents show their votes,
+measurements, and reasons before the user signs. TradeVault enforces the user's price and execution
+limits onchain and routes the swap through SwapRouter02.
 
 Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no real funds.
 
@@ -15,9 +16,10 @@ Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no r
 
 ## How it works
 
-1. The user sets a USDC amount, maximum buy price, risk profile, and slippage limit.
-2. Market, Risk, and Cost vote on the analysis. Risk and Cost must both approve a proposal.
-3. The user reviews the quote and minimum output before signing. TradeVault checks the user's limits on-chain.
+1. The user sets a USDC amount, maximum buy price, risk profile, and slippage limit. The interface shows the CoinGecko market price separately from the Sepolia pool quote.
+2. The decision engine requires Risk and Cost approval. In manual mode, a Market `NO` or `ABSTAIN` requires explicit acknowledgment. Missing, stale, or invalid data prevents a proposal.
+3. In manual mode, the user reviews the exact quote and minimum output, approves USDC as needed, and signs the swap. TradeVault enforces the minimum output and deadline.
+4. Autonomous mode uses a separate onchain policy with an authorized agent, expiry, per-trade and daily spending limits, and price and slippage caps. It also requires a Market `YES` vote. The user can revoke the policy to remove future agent authority. This mode requires a deployment that supports agent policies.
 
 ## Run locally
 
@@ -107,7 +109,18 @@ during the event. The first commit is the unmodified Scaffold-ETH 2 template (De
 ## Deployed contracts
 
 `yarn deploy` deploys the local TradeVault, mock USDC, mock WETH, and mock router to Anvil.
-_Testnet deployment addresses and sample transactions will be added after verification._
+
+**Ethereum Sepolia** (Uniswap v3 route: USDC → WETH, fee 500, SwapRouter02):
+
+| | |
+|---|---|
+| TradeVault (current: manual + autonomous mode, verified source) | [`0x2EC3A3051b8B9aC488d145a0B8c8Da100318Ec97`](https://sepolia.etherscan.io/address/0x2EC3A3051b8B9aC488d145a0B8c8Da100318Ec97#code) ([deploy tx](https://sepolia.etherscan.io/tx/0xfbc1758473b2d236c8b60996e74dfa35bad897ad026c2b2206968282c432cdca)) |
+| TradeVault (first version: manual mode only, verified source) | [`0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1`](https://sepolia.etherscan.io/address/0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1#code) |
+| Deploy script | [`packages/foundry/script/DeployTradeVault.s.sol`](packages/foundry/script/DeployTradeVault.s.sol) |
+| Sample swap through the first TradeVault | [`executeBuy` tx](https://sepolia.etherscan.io/tx/0xab3a1f7ca7faa30a4b0bf98f1c1307c98526a0877509a47f4c504eb091bc4d1a): 5 USDC → 0.000105629376618897 WETH; on-chain minimum 0.000104573082852709 WETH (quote − 1%) |
+
+The Sepolia test pool prices ETH at about 47,000 USDC. That is a testnet value, not the market price.
+For the sample swap the max price was set 2% above the fresh quote, and TradeVault checked the price floor, slippage, deadline and request ID on-chain.
 
 ## Uniswap integration
 

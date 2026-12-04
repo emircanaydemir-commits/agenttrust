@@ -30,3 +30,31 @@ Add entries as they happen (date, what we tried, what went wrong, what would hav
 - **What went wrong:** Sepolia gives ≈47,000 USDC/ETH on every tier and Unichain Sepolia ≈30,000. Base Sepolia is the closest, at ≈3,600 USDC/ETH on fee 3000, but its pools are much shallower. Our product checks the quote against a user's realistic max price (e.g. 3,200 USDC/ETH). With the deepest pool (Sepolia, fee 500) every analysis ends in a cost veto, because `amountIn / maxPrice` is far above the testnet quote. An honest demo has to label the testnet pool price separately from the market price.
 - **What would have helped:** One "reference" USDC/WETH testnet pool kept near the market price, or a docs note listing which testnet pools are realistic for price-sensitive demos.
 
+### 2026-12-04 — Reads right after a swap receipt can be one block stale on public RPCs (T04)
+- **What we tried:** Our scripted direct swap: `approve` USDC to SwapRouter02, wait for the receipt, read `allowance()`, then call `exactInputSingle`.
+- **What went wrong:** On a public Sepolia RPC the node behind the load balancer was sometimes one block behind the receipt. `allowance()` read 0 right after a successful approve, so the dry run reverted with `STF` and the script stopped. Balance-before/after checks around the swap had the same race.
+- **What would have helped:** A short note in the swap guides: after a write, read state at the receipt's `blockNumber` (or retry until the node has caught up) before quoting or swapping again. Fix on our side: retry the read, and skip `approve` when the allowance is already enough.
+
+### 2026-12-04 — SwapRouter02 reverts with short strings, not custom errors (T04, T13, T15)
+- **What we tried:** Showing users a clear reason when a swap fails, both from a direct `exactInputSingle` and through our vault contract.
+- **What went wrong:**
+  - SwapRouter02 reverts with legacy strings (`"Too little received"`, `"STF"`) instead of typed custom errors, so a UI has to string-match them.
+  - Because the router enforces `amountOutMinimum` itself, our vault's own typed `InsufficientOutput(received, required)` error never fires on a real router. The user only sees "Too little received", with no numbers.
+  - In a dry run, `"STF"` is ambiguous: missing allowance, missing balance and a stale read all look the same.
+- **What would have helped:** A table in the v3 periphery docs listing every revert string with its cause and fix (`STF` = transferFrom failed: check allowance/balance; `Too little received` = `amountOutMinimum` not met: re-quote).
+
+### 2026-12-04 — QuoterV2 looks like a write function in the ABI (T04, T11)
+- **What we tried:** Calling `quoteExactInputSingle` from scripts and from a viem server adapter.
+- **What went wrong:** QuoterV2 functions are not `view`: they simulate the swap and return the result through a revert. Tools treat them as state-changing. With `cast call` it is fine, but in viem you need `simulateContract` (or a raw `eth_call`): `readContract` only accepts `view`/`pure` functions in its types. This surprised us the first time.
+- **What would have helped:** A one-line warning at the top of the QuoterV2 reference ("call it with eth_call / simulateContract, never send a transaction"), plus a viem snippet.
+
+### 2026-12-04 — The docs push Universal Router, but SwapRouter02 is the simpler fit for a contract integration (T04, T08)
+- **What we tried:** Choosing a router for a vault contract that does one fixed USDC → WETH single-hop swap.
+- **What went wrong:** The v3 deployments page says Universal Router is the preferred entrypoint and replaces SwapRouter02. For a contract integration, Universal Router means command encoding plus Permit2 approvals. SwapRouter02's `exactInputSingle` is one typed call with a plain ERC-20 approve. It was not clear whether SwapRouter02 is still supported on testnets, or whether new integrations should avoid it.
+- **What would have helped:** A short "which router should I use?" section: SwapRouter02 for simple on-chain integrations, Universal Router for apps that need multi-protocol routing and Permit2, and a support/deprecation status for each on every chain.
+
+### 2026-12-04 — What worked well (T04, T13)
+- **`deployments.json`** was the most useful resource. One machine-readable file, with chain, contract, address and status for every chain, let us script the address lookup and verify every contract on-chain in minutes. Linking to its source repo (`github.com/Uniswap/contracts`) also helped when the docs site was slow or unreachable from our network.
+- **QuoterV2 and SwapRouter02 agree exactly when they use the same route.** Our live swap of 5 USDC received exactly the QuoterV2 amount (105629651493323 wei WETH), and our Sepolia fork test reproduced it at a pinned block. That made it easy to compute `minOut` as `quote × (1 − slippage)` with confidence.
+- **The tooling is simple to script.** `factory.getPool` + `liquidity()` + one QuoterV2 call per fee tier was enough to compare testnets and pick the deepest pool without any SDK.
+

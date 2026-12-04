@@ -1,4 +1,5 @@
 import { BPS_DENOMINATOR, MARKET_MAX_ABS_CHANGE_24H_BPS, QUOTE_TTL_S, RISK_RANGE_LIMIT_BPS } from "~~/lib/constants";
+import { newRequestId } from "~~/lib/ids";
 import { computeMinOuts, priceFloorMinOut, quotedUsdcPerEthX6 } from "~~/lib/pricing/math";
 import type { AgentResult, AnalysisResult, ReasonCode, UserConditions } from "~~/lib/types";
 
@@ -76,7 +77,9 @@ export function mockAnalysis(scenario: Scenario, conditions: UserConditions, now
     },
   ];
 
-  const requestId = `0x${"0".repeat(64)}` as const;
+  // Fresh bytes32 per simulated analysis, like the live server: TradeVault rejects a reused requestId
+  // (RequestAlreadyExecuted), so a fixed value blocked a second simulated trade on the same chain.
+  const requestId = newRequestId();
   return {
     requestId,
     analysisId: `mock-${scenario}-${now}`,
