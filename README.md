@@ -70,67 +70,30 @@ limits onchain.
 
 ## Use of AI tools
 
-We used AI coding assistants throughout the project, in a spec-driven way. The team wrote the specs,
-split the work into numbered tasks (T01, T02, …) and reviewed every change. The AI tools helped
-write the code, tests and docs for each task.
+We built AgentTrust spec-first with AI coding assistants. The team wrote the specs
+([SCOPE](docs/SCOPE.md), [ARCHITECTURE](docs/ARCHITECTURE.md)), split the work into tasks
+([TASKS](docs/planning/TASKS.md)) and gave each AI assistant a prompt per task. All prompts are in
+[docs/planning/prompts/](docs/planning/prompts/); repo rules for the assistants are in [CLAUDE.md](CLAUDE.md)
+and [AGENTS.md](AGENTS.md).
 
-**How we directed the AI**
+AI helped write code, tests and docs in every part of the repo (contracts, frontend, runner, scripts);
+each prompt file shows which task it was for. The team made the product decisions, signed every
+wallet action itself, and reviewed and merged every pull request. The demo video is narrated by a team member in their own voice (no AI voice).
 
-1. **Specs (team-written):** [docs/SCOPE.md](docs/SCOPE.md) (product rules) and
-   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (file layout, types, contract interface, price math).
-2. **Task plan:** [docs/planning/TASKS.md](docs/planning/TASKS.md) assigns each task to a team member and
-   lists the files it may touch, the steps, the required test and the evidence.
-   [docs/planning/DAY_PLAN.md](docs/planning/DAY_PLAN.md) is the schedule.
-3. **Prompts:** each member gave their AI assistant a prompt built from the task entry. The prompts
-   published so far are in [docs/planning/prompts/](docs/planning/prompts/), one file per member;
-   prompts from later tasks are added as the tasks finish.
-4. **Agent instructions:** [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md) hold the repo rules the
-   assistants must follow (no secrets, test wallets only, small commits, no commit-date changes).
-   [opencode.json](opencode.json) configures the docs lookup tool.
-5. **Human review:** changes land through pull requests. Where possible, another team member
-   reviews and tests a PR before it is merged.
+| Member | AI tool |
+|---|---|
+| Emircan Aydemir | Claude Code |
+| Enes Çeçen | Claude Code |
+| Cuma Aksoy | Google Antigravity CLI (Gemini) |
+| Yılmaz Doğan | Codex (ChatGPT); ImageGen for unused logo drafts before kickoff and a cover image draft after it |
 
-**What the team did without AI:** team members made the product and scope decisions, chose the network,
-pool and fee tier, and authorized every wallet action (faucets, approvals, and signing each on-chain
-transaction in MetaMask). AI assistants helped implement and test changes and supported some PR reviews;
-team members kept responsibility for approvals and merges. The demo video is narrated by a team member
-in their own voice (no AI voiceover or TTS).
+## Before the hackathon
 
-**Tools by member**
-
-| Member | AI tools | Main areas where AI assisted |
-|---|---|---|
-| Emircan Aydemir | Claude Code | Repo setup, shared types, TypeScript price math, decision engine, market data, Uniswap quote adapter, `/api/analyze`, live analysis UI, Sepolia deploys and swap scripts (`docs/scripts/`), autonomous runner, PR reviews, task prompts for the team, docs |
-| Enes Çeçen | Claude Code | Pre-sign revalidation, signed trade flow, autonomous status and activity log UI, Uniswap feedback (`FEEDBACK.md`), PR reviews |
-| Cuma Aksoy | Google Antigravity CLI (Gemini) | Contract interfaces, PriceMath, TradeVault and SwapRouter02 adapter with tests, Sepolia fork tests, contract hooks and trade actions UI, autonomous policy functions, autonomous log store and API, demo scenes, PR reviews |
-| Yılmaz Doğan | Codex (ChatGPT) | Market/Risk/Cost agents, analysis and approval UI, trade flow reducer, autonomous policy UI, README sections, demo video script, PR reviews. ImageGen: logo drafts before kickoff (not used anywhere), and after kickoff a cover image draft made from a shield sketch we supplied. The cover draft is not in the repository; if a cover image appears on the submission page, it is this AI-generated draft. |
-
-## Pre-hackathon planning disclosure
-
-Before hacking started (Dec 3, 20:00 TRT) our team wrote **planning documents only**:
-
-- Product scope and rules → [docs/SCOPE.md](docs/SCOPE.md)
-- Architecture plan → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). It includes draft TypeScript type
-  definitions, a draft `ITradeVault` interface and the price-math formulas.
-- A task plan → [docs/planning/TASKS.md](docs/planning/TASKS.md) and a day-by-day plan →
-  [docs/planning/DAY_PLAN.md](docs/planning/DAY_PLAN.md). Added to the repo on Dec 4 unchanged, so the
-  full planning record is public (see [Use of AI tools](#use-of-ai-tools)).
-
-We also prepared, without writing project code:
-
-- Dev environment setup, plus a throwaway Scaffold-ETH 2 setup rehearsal that was deleted; nothing from it
-  was reused or committed.
-- Read-only testnet research to choose the network and fee tier: official Uniswap and USDC addresses,
-  pool liquidity and QuoterV2 quotes, checked with read-only calls only (no transactions sent).
-- Draft `cast` CLI command notes (quote / approve / swap). These were not committed; they became
-  `docs/UNISWAP_NOTES.md` after kickoff.
-- Rough AgentTrust logo drafts (PNG, first draft ~19:53 TRT). These are **not used** in the project; any logo
-  in the final submission is made after kickoff and appears in the commit history.
-
-No repository, contract implementation, UI, tests or other project code existed before kickoff.
-The two drafted files (`packages/nextjs/lib/types.ts`, `packages/foundry/contracts/interfaces/ITradeVault.sol`)
-were added on day 1 from the architecture doc, as the commit history shows. Everything else was written
-during the event. The first commit is the unmodified Scaffold-ETH 2 template (Dec 3, 20:04 TRT).
+Before kickoff (Dec 3, 20:00 TRT) we only wrote planning documents (SCOPE, ARCHITECTURE, TASKS,
+[DAY_PLAN](docs/planning/DAY_PLAN.md); the architecture doc includes draft types and the contract
+interface), set up our dev tools and did read-only testnet research.
+No project code existed before kickoff. The first commit is the unmodified Scaffold-ETH 2 template
+(Dec 3, 20:04 TRT); everything after it was written during the event.
 
 ## Deployed contracts
 
@@ -157,8 +120,6 @@ QuoterV2 returns the quote using `quoteExactInputSingle` and SwapRouter02 execut
 Example direct swap of 5 USDC for 105629651493323 wei WETH on Sepolia:
 [USDC approval](https://sepolia.etherscan.io/tx/0xba6a68cc9ef353adff4231c4326d9c910f1be142068723ad7a5ff213f8e4c65f) and
 [swap](https://sepolia.etherscan.io/tx/0xde94e5dd6e22f0bb55ddf42449d6465e2b9767465834ed5e3e4ae818ac3b702d).
-The Sepolia test pool quoted approximately 47,000 USDC per ETH. That reflects testnet liquidity and
-can differ substantially from the market price.
 
 Where the Uniswap integration lives (links pinned to a commit):
 
@@ -172,7 +133,6 @@ Where the Uniswap integration lives (links pinned to a commit):
   the minimal SwapRouter02 interface.
 - [`docs/scripts/t04-direct-swap.sh`](docs/scripts/t04-direct-swap.sh): QuoterV2 quote plus a direct
   SwapRouter02 swap with `cast`.
-
 - [`quote.ts` L117–L131](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/nextjs/lib/uniswap/quote.ts#L117-L131):
   the QuoterV2 quote, `quoteExactInputSingle` called with `eth_call` (viem `simulateContract`) on the same route
   as the swap (USDC → WETH, fee 500, `sqrtPriceLimitX96 = 0`).
