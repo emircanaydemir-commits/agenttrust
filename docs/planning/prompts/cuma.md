@@ -255,3 +255,28 @@ T26 PR açıldı: #38 (dal t26-autonomous-runner), inceleyen sensin. Yerel Anvil
 Ayrıca Yılmaz #37'de değişiklik istedi: kontrol listesine video kuralları için ayrı maddeler ekle
 (son video 2:00–4:00, en az 720p, normal hız, ekip üyesinin kendi sesi, AI/TTS yok, telefon çekimi yok).
 ```
+
+---
+
+# Report T34b
+
+## 4. Bu Görevde AI Aracına Verilen Yeni Promptlar
+*(Önceki raporlardakiler tekrar edilmemiştir; gizli bilgi içermez.)*
+
+### 4.1 Emircan'dan gelen yeni görev promptu (`Cuma10.md`, 4 Ara 16:40)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust), repo WSL'de ~/agenttrust.
+Repodaki CLAUDE.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+GÖREV 1: #37'yi bitir. Yılmaz tekrar değişiklik isterse aynı dalda düzelt ve push et (yeni commit, amend yok).
+
+GÖREV 2: Simüle modda analyzedFor düzeltmesi (#34'te bulduğun not). Dal: t34b-simulated-wallet (main'den).
+- Simüle analiz, yapıldığı andaki cüzdana sabitlensin; cüzdan değişince eski analizle işlem butonu açılmasın.
+- Önce sorunu gösteren test yaz, sonra düzelt. Canlı analiz yoluna dokunma; "Simulated" etiketi kalsın.
+- vitest, check-types, next:lint geçsin. Commit: fix(trade): pin simulated analysis to the analysed wallet.
+- PR (inceleyen Çeçen).
+
+GÖREV 3: Çeçen'in scaffold okumaları PR'ı (t28c-scaffold-reads) açılınca incele:
+- Davranış aynı mı (Active/Inactive, kalan günlük limit, süre dolması)? Yalnızca RunnerStatus ve testi mi değişmiş?
+- Sonuç: gh pr review <no> --approve veya --request-changes.
+```
