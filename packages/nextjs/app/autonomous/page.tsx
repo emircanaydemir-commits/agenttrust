@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
+import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { getConnection } from "wagmi/actions";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
-import { USDC_DECIMALS } from "~~/lib/constants";
+import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
 import { contracts } from "~~/utils/scaffold-eth/contract";
 
@@ -23,7 +24,8 @@ export default function AutonomousPage() {
   const config = useConfig();
   const client = usePublicClient({ chainId });
   const { writeContractAsync } = useWriteContract();
-  const vault = contracts?.[chainId]?.TradeVault?.address;
+  const vault =
+    chainId === hardhat.id || chainId === sepolia.id ? contracts?.[chainId]?.TradeVault?.address : undefined;
   const context = `${chainId}:${address ?? ""}:${vault ?? ""}`;
   const [approved, setApproved] = useState<{ context: string; draft: PolicyDraft } | null>(null);
   const [feedback, setFeedback] = useState<{ context: string; text: string; error: boolean } | null>(null);
@@ -140,6 +142,25 @@ export default function AutonomousPage() {
     });
   }
 
+  async function revoke() {
+    if (!ready || !address || !vault || !client || !configured) return;
+    await run(async () => {
+      checkWallet();
+      const hash = await writeContractAsync({
+        address: vault,
+        abi: policyAbi,
+        functionName: "revokeAgent",
+        account: address,
+        chainId,
+      });
+      const receipt = await client.waitForTransactionReceipt({ hash });
+      if (receipt.status !== "success") throw new Error("The revoke transaction reverted.");
+      setApproved(null);
+      await refetch();
+      setFeedback({ context, text: "Agent policy revoked onchain.", error: false });
+    });
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-8">
       <header>
@@ -168,7 +189,7 @@ export default function AutonomousPage() {
               </div>
               <div>
                 <dt>Maximum price</dt>
-                <dd>{formatUnits(policy[3], 6)} USDC/ETH</dd>
+                <dd>{formatUnits(policy[3], PRICE_X6_DECIMALS)} USDC/ETH</dd>
               </div>
               <div>
                 <dt>Maximum slippage</dt>
@@ -196,6 +217,19 @@ export default function AutonomousPage() {
         }}
         onError={text => setFeedback({ context, text, error: true })}
       />
+      <section aria-label="Revoke agent policy" className="rounded border border-base-300 bg-base-100 p-4">
+        <button
+          className="btn btn-error btn-outline"
+          type="button"
+          disabled={!ready || !configured || busy}
+          onClick={revoke}
+        >
+          Revoke agent
+        </button>
+        <p className="mb-0 text-sm">
+          Revoking the policy removes agent authority. The token allowance remains with TradeVault.
+        </p>
+      </section>
       {message && <p role={message.error ? "alert" : "status"}>{message.text}</p>}
     </div>
   );
