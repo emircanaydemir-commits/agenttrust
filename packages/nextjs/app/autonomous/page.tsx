@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
-import { getConnection } from "wagmi/actions";
+import { getAccount } from "wagmi/actions";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
@@ -51,7 +51,7 @@ export default function AutonomousPage() {
   const message = feedback?.context === context ? feedback : null;
 
   function checkWallet() {
-    const connection = getConnection(config);
+    const connection = getAccount(config);
     if (connection.address !== address || connection.chainId !== chainId) {
       throw new Error("The wallet account or network changed. Review the policy on the current network.");
     }
