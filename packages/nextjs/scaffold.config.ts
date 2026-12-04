@@ -14,8 +14,9 @@ export type ScaffoldConfig = BaseConfig;
 export const DEFAULT_ALCHEMY_API_KEY = "IZYEU2cWBgnFmgiTAgpWD";
 
 const scaffoldConfig = {
-  // The networks on which your DApp is live
-  targetNetworks: [chains.foundry],
+  // The networks on which your DApp is live. AgentTrust: Sepolia when NEXT_PUBLIC_CHAIN_ID=11155111,
+  // otherwise the local Anvil chain (USE_MOCKS / local development).
+  targetNetworks: [process.env.NEXT_PUBLIC_CHAIN_ID === String(chains.sepolia.id) ? chains.sepolia : chains.foundry],
   // The interval at which your front-end polls the RPC servers for new data (it has no effect if you only target the local network (default is 4000))
   pollingInterval: 3000,
   // This is ours Alchemy's default API key.
