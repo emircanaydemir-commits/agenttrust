@@ -1,0 +1,204 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { formatUnits } from "viem";
+import { sepolia } from "viem/chains";
+import { z } from "zod";
+import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
+import { USDC_DECIMALS } from "~~/lib/constants";
+import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
+import { nowUnixSeconds } from "~~/lib/time";
+
+/**
+ * T28: autonomous activity log (ARCHITECTURE.md 10.3–10.4).
+ * Polls GET /api/autonomous/log every 5 s. Until the T26 endpoint exists (404 or unreachable),
+ * it shows the simulated fixture, clearly labelled, and never links simulated hashes to an explorer.
+ */
+export const AUTONOMOUS_LOG_URL = "/api/autonomous/log";
+export const AUTONOMOUS_LOG_POLL_MS = 5_000;
+
+const vote = z.enum(["YES", "NO", "ABSTAIN"]);
+const hex = z.string().regex(/^0x[0-9a-fA-F]*$/) as unknown as z.ZodType<`0x${string}`>;
+const entrySchema = z.object({
+  at: z.number().int().nonnegative(),
+  user: hex,
+  requestId: hex.nullable(),
+  analysisId: z.string().nullable(),
+  decision: z.enum(["PROPOSED", "NO_TRADE"]).nullable(),
+  reasonCodes: z.array(z.string()),
+  votes: z.object({ market: vote, risk: vote, cost: vote }).nullable(),
+  amountInUsdc6: z.string().regex(/^\d+$/).nullable(),
+  status: z.enum(["NO_TRADE", "SIMULATION_FAILED", "SUBMITTED", "CONFIRMED", "REVERTED", "ERROR"]),
+  txHash: hex.nullable(),
+  message: z.string(),
+});
+const responseSchema = z.object({ entries: z.array(entrySchema) });
+
+/** Validates an /api/autonomous/log body. Returns entries newest first, or null when the shape is wrong. */
+export function parseAutonomousLog(body: unknown): AutonomousLogEntry[] | null {
+  const parsed = responseSchema.safeParse(body);
+  if (!parsed.success) return null;
+  return [...(parsed.data.entries as AutonomousLogEntry[])].sort((a, b) => b.at - a.at);
+}
+
+/** Sepolia Etherscan link for a real tx hash; null for other chains or malformed hashes. */
+export function explorerTxUrl(chainId: number, txHash: string | null): string | null {
+  if (!txHash || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) return null;
+  if (chainId !== sepolia.id) return null;
+  return `${sepolia.blockExplorers.default.url}/tx/${txHash}`;
+}
+
+export type LogSource = "api" | "simulated";
+
+/** 404 (endpoint not built yet) or a network failure falls back to the simulated log; other errors are shown. */
+export function shouldUseFixture(status: number | "network-error"): boolean {
+  return status === 404 || status === "network-error";
+}
+
+const voteClasses = { YES: "badge-success", NO: "badge-error", ABSTAIN: "badge-warning" } as const;
+const statusClasses: Record<AutonomousLogStatus, string> = {
+  CONFIRMED: "badge-success",
+  SUBMITTED: "badge-secondary",
+  NO_TRADE: "badge-ghost",
+  SIMULATION_FAILED: "badge-warning",
+  REVERTED: "badge-error",
+  ERROR: "badge-error",
+};
+
+function formatTime(at: number, now: number): string {
+  const ago = Math.max(0, now - at);
+  const rel = ago < 60 ? `${ago}s ago` : ago < 3600 ? `${Math.floor(ago / 60)}m ago` : `${Math.floor(ago / 3600)}h ago`;
+  return `${new Date(at * 1000).toLocaleTimeString()} · ${rel}`;
+}
+
+export function ActivityLog({ chainId = sepolia.id }: { chainId?: number }) {
+  const [entries, setEntries] = useState<AutonomousLogEntry[]>([]);
+  const [source, setSource] = useState<LogSource | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(nowUnixSeconds());
+  const inFlight = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const showFixture = () => {
+      if (cancelled) return;
+      setEntries(autonomousLogFixture(nowUnixSeconds()).entries);
+      setSource("simulated");
+      setError(null);
+    };
+
+    async function load() {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      try {
+        const res = await fetch(AUTONOMOUS_LOG_URL, { cache: "no-store", signal: controller.signal });
+        if (cancelled) return;
+        if (shouldUseFixture(res.status)) return showFixture();
+        if (!res.ok) {
+          setError(`Activity log request failed (HTTP ${res.status}).`);
+          return;
+        }
+        const parsed = parseAutonomousLog(await res.json());
+        if (cancelled) return;
+        if (!parsed) {
+          setError("Activity log response has an unexpected format.");
+          return;
+        }
+        setEntries(parsed);
+        setSource("api");
+        setError(null);
+      } catch (err) {
+        if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
+        if (shouldUseFixture("network-error")) showFixture();
+      } finally {
+        inFlight.current = false;
+        if (!cancelled) setNow(nowUnixSeconds());
+      }
+    }
+
+    void load();
+    const timer = setInterval(() => void load(), AUTONOMOUS_LOG_POLL_MS);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, []);
+
+  const simulated = source === "simulated";
+
+  return (
+    <section aria-label="Autonomous activity log" className="card border border-base-300 bg-base-100">
+      <div className="card-body gap-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="card-title">Activity log</h2>
+          <div className="flex items-center gap-2 text-xs text-base-content/60">
+            {simulated && <span className="badge badge-warning">Simulated log</span>}
+            <span>Refreshes every 5 s</span>
+          </div>
+        </div>
+
+        {simulated && (
+          <p className="m-0 text-xs text-base-content/70">
+            The runner endpoint is not available yet, so this is sample data. These are not real transactions.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="alert alert-error py-2 text-sm">
+            {error}
+          </p>
+        )}
+        {source === null && !error && <p className="m-0 text-sm">Loading activity…</p>}
+        {source !== null && entries.length === 0 && <p className="m-0 text-sm">No autonomous rounds yet.</p>}
+
+        {entries.length > 0 && (
+          <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-live="polite">
+            {entries.map((e, i) => {
+              const link = simulated ? null : explorerTxUrl(chainId, e.txHash);
+              return (
+                <li
+                  key={`${e.at}-${e.analysisId ?? e.requestId ?? i}`}
+                  className="rounded border border-base-300 p-3 text-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="tabular-nums text-base-content/70">{formatTime(e.at, now)}</span>
+                    {e.votes ? (
+                      <span className="flex gap-1" aria-label="Agent votes">
+                        <span className={`badge badge-sm ${voteClasses[e.votes.market]}`}>Market {e.votes.market}</span>
+                        <span className={`badge badge-sm ${voteClasses[e.votes.risk]}`}>Risk {e.votes.risk}</span>
+                        <span className={`badge badge-sm ${voteClasses[e.votes.cost]}`}>Cost {e.votes.cost}</span>
+                      </span>
+                    ) : (
+                      <span className="badge badge-sm badge-ghost">No votes</span>
+                    )}
+                    <span className="badge badge-sm badge-outline">{e.decision ?? "—"}</span>
+                    <span className={`badge badge-sm ${statusClasses[e.status]}`}>{e.status}</span>
+                    {e.amountInUsdc6 && (
+                      <span className="tabular-nums">{formatUnits(BigInt(e.amountInUsdc6), USDC_DECIMALS)} USDC</span>
+                    )}
+                  </div>
+                  <p className="m-0 mt-1">{e.message}</p>
+                  {e.reasonCodes.length > 0 && (
+                    <p className="m-0 mt-1 text-xs text-base-content/60">Reasons: {e.reasonCodes.join(", ")}</p>
+                  )}
+                  {e.txHash &&
+                    (link ? (
+                      <a className="link mt-1 inline-block text-xs" href={link} target="_blank" rel="noreferrer">
+                        View transaction on Sepolia Etherscan
+                      </a>
+                    ) : (
+                      <p className="m-0 mt-1 break-all text-xs text-base-content/60">
+                        Tx {simulated ? "(simulated)" : ""}: <code>{e.txHash}</code>
+                      </p>
+                    ))}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+}
