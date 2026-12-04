@@ -79,3 +79,14 @@ Measured across 21 passing tests (`TradeVaultTest` 17 + `PriceMathTest` 4) with 
 | `executeBuy` median | `207,341` gas |
 | `executeBuy` max (full swap) | `210,134` gas |
 | `previewMinOut` median | `1,959` gas |
+
+## Scene 4: Autonomous mode
+
+_Outline for video recording (details and live tx links to be filled once T26/T27 are wired on Sepolia)._
+
+1. **Policy setup:** On `/autonomous`, the user sets the agent wallet address, per-trade limit, daily UTC limit, max USDC/ETH price, max slippage (BPS), and expiry (`validUntil`), then signs two transactions: `USDC.approve(TradeVault, budget)` and `TradeVault.setAgentPolicy(policy)`.
+2. **Unanimous 3-agent gate:** The runner (`yarn runner`) checks the on-chain policy and runs analysis in `autonomous` mode. A trade executes **only when Market, Risk, and Cost all vote `YES`** (unlike manual mode, a Market `NO`/`ABSTAIN` blocks with `MARKET_REQUIRED`). On `PROPOSED`, the agent simulates and submits `TradeVault.executeBuyFor(user, buyParams)`. USDC is pulled from the user and WETH goes directly to the user; the agent wallet never holds tokens.
+3. **Contract rejection on limit breach:** Any call exceeding `maxAmountPerTrade`, the daily UTC `dailyLimit`, or passing looser price/slippage than the policy is rejected on-chain with `PolicyLimitExceeded` (covered in `TradeVaultAutonomous.t.sol` and the Sepolia fork test `TradeVaultFork.t.sol`).
+4. **Immediate stop via revoke:** Clicking **Revoke** calls `TradeVault.revokeAgent()` (works even while paused), clearing the policy and emitting `AgentRevoked`; any further `executeBuyFor` call reverts with `NotAuthorizedAgent`.
+
+> **Demo transparency note (`ARCHITECTURE.md` 10.5):** Live market conditions may not yield `PROPOSED` during recording. If demo conditions are widened (e.g., higher risk profile or testnet pool max price), state this explicitly in the video.

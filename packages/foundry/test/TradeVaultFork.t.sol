@@ -178,4 +178,96 @@ contract TradeVaultForkTest is Test {
         assertEq(IERC20(SEPOLIA_WETH).balanceOf(user), wethBefore, "WETH should remain unchanged");
         assertFalse(vault.executed(user, p.requestId), "requestId should remain unexecuted");
     }
+
+    function test_Fork_ExecuteBuyFor_AutonomousAndPolicyLimit() public {
+        if (!forkActive) vm.skip(true);
+
+        address agent = makeAddr("forkAgent");
+
+        // Top up user so two 5 USDC swaps would be affordable if not capped by dailyLimit.
+        _fundSepoliaUsdc(user, TEST_AMOUNT_IN);
+
+        (uint256 quoteOut,,,) = IQuoterV2(SEPOLIA_QUOTER_V2)
+            .quoteExactInputSingle(
+                IQuoterV2.QuoteExactInputSingleParams({
+                    tokenIn: SEPOLIA_USDC,
+                    tokenOut: SEPOLIA_WETH,
+                    amountIn: TEST_AMOUNT_IN,
+                    fee: POOL_FEE,
+                    sqrtPriceLimitX96: 0
+                })
+            );
+        assertGt(quoteOut, 0, "QuoterV2 returned zero quote");
+
+        uint256 quotedPriceX6 = PriceMath.quotedUsdcPerEthX6(TEST_AMOUNT_IN, quoteOut);
+        uint256 maxUsdcPerEthX6 = (quotedPriceX6 * 105) / 100;
+
+        // User approves 10 USDC and configures an autonomous policy with a 7 USDC daily cap.
+        vm.startPrank(user);
+        IERC20(SEPOLIA_USDC).approve(address(vault), 2 * TEST_AMOUNT_IN);
+        vault.setAgentPolicy(
+            ITradeVault.AgentPolicy({
+                agent: agent,
+                maxAmountPerTrade: TEST_AMOUNT_IN,
+                dailyLimit: 7 * 1e6,
+                maxUsdcPerEthX6: maxUsdcPerEthX6,
+                maxSlippageBps: 100,
+                validUntil: uint64(block.timestamp + 1 days)
+            })
+        );
+        vm.stopPrank();
+
+        ITradeVault.BuyParams memory p1 = ITradeVault.BuyParams({
+            requestId: keccak256("sepolia-fork-autonomous-1"),
+            amountIn: TEST_AMOUNT_IN,
+            maxUsdcPerEthX6: maxUsdcPerEthX6,
+            quoteOut: quoteOut,
+            maxSlippageBps: 100,
+            deadline: block.timestamp + 90
+        });
+        (,, uint256 effectiveMinOut) = vault.previewMinOut(p1);
+
+        uint256 userUsdcBefore = IERC20(SEPOLIA_USDC).balanceOf(user);
+        uint256 userWethBefore = IERC20(SEPOLIA_WETH).balanceOf(user);
+
+        vm.prank(agent);
+        uint256 received = vault.executeBuyFor(user, p1);
+
+        uint256 userUsdcAfter = IERC20(SEPOLIA_USDC).balanceOf(user);
+        uint256 userWethAfter = IERC20(SEPOLIA_WETH).balanceOf(user);
+
+        console2.log("Autonomous fork received (WETH wei):", received);
+
+        assertGt(received, 0, "received zero WETH");
+        assertGe(received, effectiveMinOut, "received below effectiveMinOut");
+        assertEq(userWethAfter - userWethBefore, received, "WETH must go to user");
+        assertEq(userUsdcBefore - userUsdcAfter, TEST_AMOUNT_IN, "USDC must come from user");
+        assertEq(IERC20(SEPOLIA_USDC).balanceOf(agent), 0, "agent must hold no USDC");
+        assertEq(IERC20(SEPOLIA_WETH).balanceOf(agent), 0, "agent must hold no WETH");
+        assertEq(IERC20(SEPOLIA_USDC).balanceOf(address(vault)), 0, "vault must hold no USDC");
+        assertEq(IERC20(SEPOLIA_WETH).balanceOf(address(vault)), 0, "vault must hold no WETH");
+        assertEq(
+            IERC20(SEPOLIA_USDC).allowance(address(vault), SEPOLIA_SWAP_ROUTER_02), 0, "router allowance not reset"
+        );
+        assertTrue(vault.executed(user, p1.requestId), "requestId not marked executed");
+        assertEq(vault.spentToday(user), TEST_AMOUNT_IN, "spentToday mismatch");
+
+        // Second 5 USDC swap pushes daily spend to 10 > 7 USDC dailyLimit -> PolicyLimitExceeded.
+        ITradeVault.BuyParams memory p2 = ITradeVault.BuyParams({
+            requestId: keccak256("sepolia-fork-autonomous-2"),
+            amountIn: TEST_AMOUNT_IN,
+            maxUsdcPerEthX6: maxUsdcPerEthX6,
+            quoteOut: quoteOut,
+            maxSlippageBps: 100,
+            deadline: block.timestamp + 90
+        });
+
+        vm.expectRevert(ITradeVault.PolicyLimitExceeded.selector);
+        vm.prank(agent);
+        vault.executeBuyFor(user, p2);
+
+        assertEq(IERC20(SEPOLIA_USDC).balanceOf(user), userUsdcAfter, "user USDC changed on rejected call");
+        assertEq(IERC20(SEPOLIA_WETH).balanceOf(user), userWethAfter, "user WETH changed on rejected call");
+        assertFalse(vault.executed(user, p2.requestId), "rejected requestId marked executed");
+    }
 }
