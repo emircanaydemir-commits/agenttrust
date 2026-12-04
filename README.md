@@ -68,24 +68,36 @@ limits onchain.
 - [FEEDBACK.md](FEEDBACK.md) — Uniswap developer feedback
 - [docs/planning/](docs/planning/) — task plan, day plan and AI prompts
 
-## Use of AI tools
+## How we worked (and where we used AI)
 
-We built AgentTrust spec-first with AI coding assistants. The team wrote the specs
-([SCOPE](docs/SCOPE.md), [ARCHITECTURE](docs/ARCHITECTURE.md)), split the work into tasks
-([TASKS](docs/planning/TASKS.md)) and gave each AI assistant a prompt per task. All prompts are in
-[docs/planning/prompts/](docs/planning/prompts/); repo rules for the assistants are in [CLAUDE.md](CLAUDE.md)
-and [AGENTS.md](AGENTS.md).
+AgentTrust was designed, decided and verified by our team; AI coding assistants helped us implement it.
 
-AI helped write code, tests and docs in every part of the repo (contracts, frontend, runner, scripts);
-each prompt file shows which task it was for. The team made the product decisions, signed every
-wallet action itself, and reviewed and merged every pull request. The demo video is narrated by a team member in their own voice (no AI voice).
+- **We wrote the specs first.** Product rules ([SCOPE](docs/SCOPE.md)), architecture, types, contract
+  interface and price math ([ARCHITECTURE](docs/ARCHITECTURE.md)), and a task plan
+  ([TASKS](docs/planning/TASKS.md)) that gave each task an owner, the files it may touch and the test it needs.
+- **We made the decisions:** network, pool and fee tier (from our own read-only checks of Uniswap pools),
+  agent voting rules and thresholds, risk limits, the on-chain policy model and the security rules
+  (agent wallet never holds tokens, test wallets only, no keys in the repo).
+- **AI assistants implemented each task** from our prompt and spec. Every prompt is published in
+  [docs/planning/prompts/](docs/planning/prompts/); the rules the assistants had to follow are in
+  [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
+- **We reviewed and tested every change.** Each pull request was reviewed by another team member, who ran
+  the tests (unit, Foundry and Sepolia fork tests) and often a local end-to-end run before we merged it.
+- **We did every on-chain action ourselves:** faucets, deploys, approvals, policy setup and the Sepolia
+  swaps, signed in our own wallets. The demo video is narrated by a team member in their own voice (no AI voice).
 
-| Member | AI tool |
-|---|---|
-| Emircan Aydemir | Claude Code |
-| Enes Çeçen | Claude Code |
-| Cuma Aksoy | Google Antigravity CLI (Gemini) |
-| Yılmaz Doğan | Codex (ChatGPT); ImageGen for unused logo drafts before kickoff and a cover image draft after it |
+| Part | Main files | AI assistance | Team |
+|---|---|---|---|
+| Contracts | `packages/foundry/contracts/`, `packages/foundry/test/` | Wrote code and tests from our interface | Designed the interface and checks, ran fork tests, deployed and verified on Sepolia |
+| Agents and decision engine | `packages/nextjs/lib/agents/`, `lib/decision/`, `lib/pricing/` | Wrote code and tests | Set the voting rules, thresholds and price math |
+| Uniswap quote and market data | `lib/uniswap/`, `lib/market-data/`, `app/api/` | Wrote code and tests | Chose the route and fee tier, checked quotes against real swaps |
+| Interface | `packages/nextjs/app/`, `components/agenttrust/` | Wrote components | Designed the flows, tested them with real wallets |
+| Autonomous runner | `lib/autonomous/`, `scripts/autonomous-runner.ts` | Wrote code and tests | Set the limits and ran the first autonomous trade on Sepolia |
+| Docs and scripts | README, `docs/`, `docs/scripts/`, `FEEDBACK.md` | Helped with wording | Wrote the content and checked every number and link |
+
+AI tools per member: Emircan Aydemir and Enes Çeçen used Claude Code, Cuma Aksoy used Google Antigravity
+CLI (Gemini), Yılmaz Doğan used Codex (ChatGPT) and ImageGen (unused logo drafts before kickoff and a
+cover image draft after it).
 
 ## Before the hackathon
 
