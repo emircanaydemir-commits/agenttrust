@@ -5,7 +5,9 @@ import { erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { getAccount } from "wagmi/actions";
+import { ActivityLog } from "~~/components/agenttrust/autonomous/ActivityLog";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
+import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
 import { readPolicyAllowanceAtBlock } from "~~/lib/policy-allowance";
@@ -230,6 +232,7 @@ export default function AutonomousPage() {
           )}
         </section>
       )}
+      <RunnerStatus />
       <p className="m-0 text-sm" role="note">
         Manual USDC approvals share this allowance and can change the autonomous budget.
       </p>
@@ -258,6 +261,7 @@ export default function AutonomousPage() {
           Revoking the policy removes agent authority. The token allowance remains with TradeVault.
         </p>
       </section>
+      <ActivityLog chainId={chainId} />
       {message && <p role={message.error ? "alert" : "status"}>{message.text}</p>}
     </div>
   );
