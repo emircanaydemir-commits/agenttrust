@@ -1,5 +1,7 @@
 import type { RevalidationIssue } from "~~/lib/analysis/revalidate";
+import { analysisScenarios, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
 import type { TradeFlowStatus } from "~~/lib/trade-flow/reducer";
+import type { AnalysisResult, UserConditions } from "~~/lib/types";
 
 /**
  * T21b: pure view rules for TradeActions (ARCHITECTURE.md 8.2–8.3).
@@ -23,11 +25,40 @@ export interface TradeView {
   showReanalyze: boolean;
 }
 
+export type SimulatedScenario = (typeof analysisScenarios)[number]["id"];
+
+export interface SimulatedRun {
+  analysis: AnalysisResult;
+  analyzedFor: `0x${string}`;
+}
+
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000" as const;
 
 /** Returns the connected wallet address at analysis time, or the zero address when disconnected. */
 export function walletAtAnalysis(address: string | undefined): `0x${string}` {
   return typeof address === "string" && /^0x[0-9a-fA-F]{40}$/.test(address) ? (address as `0x${string}`) : ZERO_ADDRESS;
+}
+
+/** Creates a simulated analysis snapshot pinned to the wallet connected at that moment. */
+export function runSimulatedAnalysis(
+  scenario: SimulatedScenario,
+  conditions: UserConditions,
+  connectedAddress: string | undefined,
+  now: number,
+): SimulatedRun {
+  return {
+    analysis: mockAnalysis(scenario, conditions, now),
+    analyzedFor: walletAtAnalysis(connectedAddress),
+  };
+}
+
+/** Resolves the analyzedFor prop passed from Home to TradeActions (pinned for both live and simulated runs). */
+export function resolveTradeAnalyzedFor(
+  source: "live" | SimulatedScenario,
+  liveAnalyzedFor: `0x${string}`,
+  simulatedRun: SimulatedRun | null,
+): `0x${string}` {
+  return source === "live" ? liveAnalyzedFor : (simulatedRun?.analyzedFor ?? ZERO_ADDRESS);
 }
 
 export function canSign(status: TradeFlowStatus, g: TradeGuards): boolean {

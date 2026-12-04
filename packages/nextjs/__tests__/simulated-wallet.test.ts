@@ -1,9 +1,13 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { revalidate } from "~~/lib/analysis/revalidate";
-import { defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
-import { canSign, walletAtAnalysis } from "~~/lib/trade-flow/view";
+import { defaultConditions } from "~~/lib/mock/analysis-fixtures";
+import {
+  canSign,
+  reanalysisCanFix,
+  resolveTradeAnalyzedFor,
+  runSimulatedAnalysis,
+  walletAtAnalysis,
+} from "~~/lib/trade-flow/view";
 
 const T0 = 1_800_000_000;
 const CHAIN_ID = 31337;
@@ -26,14 +30,16 @@ describe("simulated analysis wallet pinning (T34b)", () => {
     expect(walletAtAnalysis("not-an-address")).toBe(ZERO_ADDRESS);
   });
 
-  it("blocks signing with ACCOUNT_CHANGED when wallet changes after a simulated analysis", () => {
-    const analysis = mockAnalysis("proposed", defaultConditions, T0);
-    const analyzedFor = walletAtAnalysis(WALLET_A);
+  it("pins the connected wallet in runSimulatedAnalysis and forwards it to TradeActions", () => {
+    const run = runSimulatedAnalysis("proposed", defaultConditions, WALLET_A, T0);
+    // Home resolves TradeActions' analyzedFor prop through resolveTradeAnalyzedFor.
+    const analyzedForProp = resolveTradeAnalyzedFor("proposed", ZERO_ADDRESS, run);
+    expect(analyzedForProp).toBe(WALLET_A);
 
     // Same wallet can sign.
-    const sameWalletCheck = revalidate(analysis, {
+    const sameWalletCheck = revalidate(run.analysis, {
       account: WALLET_A,
-      analyzedFor,
+      analyzedFor: analyzedForProp,
       chainId: CHAIN_ID,
       expectedChainId: CHAIN_ID,
       now: T0 + 10,
@@ -41,10 +47,10 @@ describe("simulated analysis wallet pinning (T34b)", () => {
     expect(sameWalletCheck).toEqual({ ok: true });
     expect(canSign("AWAITING_SIGNATURE", readyGuards) && sameWalletCheck.ok).toBe(true);
 
-    // Switching to WALLET_B without re-analysing blocks signing (same behaviour as live mode).
-    const switchedWalletCheck = revalidate(analysis, {
+    // Switching to WALLET_B without re-running runSimulatedAnalysis keeps analyzedForProp pinned to WALLET_A.
+    const switchedWalletCheck = revalidate(run.analysis, {
       account: WALLET_B,
-      analyzedFor,
+      analyzedFor: analyzedForProp,
       chainId: CHAIN_ID,
       expectedChainId: CHAIN_ID,
       now: T0 + 10,
@@ -54,12 +60,13 @@ describe("simulated analysis wallet pinning (T34b)", () => {
   });
 
   it("blocks signing when a simulated analysis ran disconnected and a wallet connects later", () => {
-    const analysis = mockAnalysis("proposed", defaultConditions, T0);
-    const analyzedFor = walletAtAnalysis(undefined);
+    const run = runSimulatedAnalysis("proposed", defaultConditions, undefined, T0);
+    const analyzedForProp = resolveTradeAnalyzedFor("proposed", WALLET_A, run);
+    expect(analyzedForProp).toBe(ZERO_ADDRESS);
 
-    const afterConnectCheck = revalidate(analysis, {
+    const afterConnectCheck = revalidate(run.analysis, {
       account: WALLET_A,
-      analyzedFor,
+      analyzedFor: analyzedForProp,
       chainId: CHAIN_ID,
       expectedChainId: CHAIN_ID,
       now: T0 + 10,
@@ -68,9 +75,59 @@ describe("simulated analysis wallet pinning (T34b)", () => {
     expect(canSign("AWAITING_SIGNATURE", readyGuards) && afterConnectCheck.ok).toBe(false);
   });
 
-  it("passes the pinned analyzedFor state to TradeActions in app/page.tsx for simulated mode too", () => {
-    const pageSource = readFileSync(path.resolve(__dirname, "../app/page.tsx"), "utf8");
-    expect(pageSource).toContain("analyzedFor={analyzedFor}");
-    expect(pageSource).not.toContain('source === "live" ? analyzedFor');
+  it("preserves live analyzedFor separately and re-enables signing only after re-analysing for the new wallet", () => {
+    const firstRun = runSimulatedAnalysis("proposed", defaultConditions, WALLET_A, T0);
+    const pinnedA = resolveTradeAnalyzedFor("proposed", ZERO_ADDRESS, firstRun);
+
+    // Live mode still resolves liveAnalyzedFor independently of simulated state.
+    expect(resolveTradeAnalyzedFor("live", WALLET_B, firstRun)).toBe(WALLET_B);
+
+    // Disconnecting cannot be fixed by re-analysis and blocks signing.
+    const disconnected = revalidate(firstRun.analysis, {
+      account: undefined,
+      analyzedFor: pinnedA,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 10,
+    });
+    expect(disconnected).toEqual({ ok: false, issues: ["ACCOUNT_CHANGED"] });
+    expect(reanalysisCanFix(disconnected.ok ? [] : disconnected.issues, false)).toBe(false);
+    expect(canSign("AWAITING_SIGNATURE", { ...readyGuards, connected: false })).toBe(false);
+
+    // Switching to WALLET_B can be fixed by re-running simulated analysis for WALLET_B.
+    const switched = revalidate(firstRun.analysis, {
+      account: WALLET_B,
+      analyzedFor: pinnedA,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 10,
+    });
+    expect(switched).toEqual({ ok: false, issues: ["ACCOUNT_CHANGED"] });
+    expect(reanalysisCanFix(switched.ok ? [] : switched.issues, true)).toBe(true);
+
+    // Re-analysing pins the new run to WALLET_B and re-enables signing for WALLET_B (while blocking WALLET_A).
+    const freshRun = runSimulatedAnalysis("proposed", defaultConditions, WALLET_B, T0 + 15);
+    const pinnedB = resolveTradeAnalyzedFor("proposed", ZERO_ADDRESS, freshRun);
+    expect(pinnedB).toBe(WALLET_B);
+
+    const checkForB = revalidate(freshRun.analysis, {
+      account: WALLET_B,
+      analyzedFor: pinnedB,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 20,
+    });
+    expect(checkForB).toEqual({ ok: true });
+    expect(canSign("AWAITING_SIGNATURE", readyGuards) && checkForB.ok).toBe(true);
+
+    const checkForA = revalidate(freshRun.analysis, {
+      account: WALLET_A,
+      analyzedFor: pinnedB,
+      chainId: CHAIN_ID,
+      expectedChainId: CHAIN_ID,
+      now: T0 + 20,
+    });
+    expect(checkForA).toEqual({ ok: false, issues: ["ACCOUNT_CHANGED"] });
+    expect(canSign("AWAITING_SIGNATURE", readyGuards) && checkForA.ok).toBe(false);
   });
 });
