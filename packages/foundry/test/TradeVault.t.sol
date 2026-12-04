@@ -347,7 +347,7 @@ contract TradeVaultTest is Test {
         assertTrue(vault.executed(bob, sharedReqId));
     }
 
-    // 15. Ownable2Step requires explicit acceptance by new owner & autonomous stubs remain unimplemented
+    // 15. Ownable2Step requires explicit acceptance by new owner
     function test_Ownable2Step_AndAutonomousStubs() public {
         address newOwner = makeAddr("newOwner");
 
@@ -363,9 +363,6 @@ contract TradeVaultTest is Test {
         vm.prank(newOwner);
         vault.acceptOwnership();
         assertEq(vault.owner(), newOwner);
-
-        vm.expectRevert("NOT_IMPLEMENTED");
-        vault.revokeAgent();
     }
 
     // ── Demo Scene 3: On-Chain Min Output Protection ──────────────────────────

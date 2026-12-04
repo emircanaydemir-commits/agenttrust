@@ -25,6 +25,15 @@ contract TradeVault is ITradeVault, SwapRouter02Adapter, Ownable2Step, Pausable,
 
     mapping(address user => mapping(bytes32 requestId => bool)) private _executed;
 
+    /// @notice Per-user autonomous trading policy.
+    mapping(address user => AgentPolicy) public policies;
+
+    /// @notice USDC (6 decimals) spent autonomously by user on `spentDay[user]`.
+    mapping(address user => uint256) public spentToday;
+
+    /// @notice UTC day index (`block.timestamp / 1 days`) corresponding to `spentToday[user]`.
+    mapping(address user => uint256) public spentDay;
+
     constructor(address usdc_, address weth_, uint24 poolFee_, address router_, address initialOwner)
         SwapRouter02Adapter(usdc_, weth_, poolFee_, router_)
         Ownable(initialOwner)
@@ -44,13 +53,26 @@ contract TradeVault is ITradeVault, SwapRouter02Adapter, Ownable2Step, Pausable,
     }
 
     /// @inheritdoc ITradeVault
-    function setAgentPolicy(AgentPolicy calldata) external pure override {
-        revert("NOT_IMPLEMENTED");
+    function setAgentPolicy(AgentPolicy calldata policy) external override {
+        if (policy.agent == address(0)) revert NotAuthorizedAgent();
+        if (policy.validUntil <= block.timestamp) revert PolicyExpired();
+        if (
+            policy.maxAmountPerTrade == 0 || policy.maxAmountPerTrade > MAX_AMOUNT_IN
+                || policy.dailyLimit < policy.maxAmountPerTrade
+        ) {
+            revert InvalidAmount();
+        }
+        if (policy.maxUsdcPerEthX6 == 0) revert InvalidPrice();
+        if (policy.maxSlippageBps > MAX_SLIPPAGE_BPS) revert SlippageTooHigh();
+
+        policies[msg.sender] = policy;
+        emit AgentPolicySet(msg.sender, policy.agent, policy.validUntil);
     }
 
     /// @inheritdoc ITradeVault
-    function revokeAgent() external pure override {
-        revert("NOT_IMPLEMENTED");
+    function revokeAgent() external override {
+        delete policies[msg.sender];
+        emit AgentRevoked(msg.sender);
     }
 
     /// @inheritdoc ITradeVault
