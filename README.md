@@ -81,10 +81,12 @@ AgentTrust was designed, decided and verified by our team; AI coding assistants 
 - **AI assistants implemented each task** from our prompt and spec. Every prompt is published in
   [docs/planning/prompts/](docs/planning/prompts/); the rules the assistants had to follow are in
   [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md).
-- **We reviewed and tested every change.** Each pull request was reviewed by another team member, who ran
-  the tests (unit, Foundry and Sepolia fork tests) and often a local end-to-end run before we merged it.
-- **We did every on-chain action ourselves:** faucets, deploys, approvals, policy setup and the Sepolia
-  swaps, signed in our own wallets. The demo video is narrated by a team member in their own voice (no AI voice).
+- **We reviewed and tested the changes.** Most pull requests were reviewed by another team member, who
+  ran the relevant tests (unit, Foundry, Sepolia fork) and sometimes a local end-to-end run. AI assistants
+  supported some of these reviews; team members made the approve and merge decisions.
+- **We did the on-chain setup ourselves:** faucets, deploys, approvals, policy setup and the manual Sepolia
+  swaps, signed in our own wallets. The autonomous trade was signed by the runner's agent wallet, within
+  the limits we set on-chain. The demo video is narrated by a team member in their own voice (no AI voice).
 
 | Part | Main files | AI assistance | Team |
 |---|---|---|---|
@@ -93,7 +95,7 @@ AgentTrust was designed, decided and verified by our team; AI coding assistants 
 | Uniswap quote and market data | `lib/uniswap/`, `lib/market-data/`, `app/api/` | Wrote code and tests | Chose the route and fee tier, checked quotes against real swaps |
 | Interface | `packages/nextjs/app/`, `components/agenttrust/` | Wrote components | Designed the flows, tested them with real wallets |
 | Autonomous runner | `lib/autonomous/`, `scripts/autonomous-runner.ts` | Wrote code and tests | Set the limits and ran the first autonomous trade on Sepolia |
-| Docs and scripts | README, `docs/`, `docs/scripts/`, `FEEDBACK.md` | Helped with wording | Wrote the content and checked every number and link |
+| Docs and scripts | README, `docs/`, `docs/scripts/`, `FEEDBACK.md` | Drafted most of the text from our notes and results | Decided the content, checked the numbers and links |
 
 AI tools per member: Emircan Aydemir and Enes Çeçen used Claude Code, Cuma Aksoy used Google Antigravity
 CLI (Gemini), Yılmaz Doğan used Codex (ChatGPT) and ImageGen (unused logo drafts before kickoff and a
