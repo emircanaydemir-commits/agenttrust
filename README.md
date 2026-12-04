@@ -80,7 +80,7 @@ in their own voice (no AI voiceover or TTS).
 | Emircan Aydemir | Claude Code | Repo setup, shared types, TypeScript price math, decision engine, market data, Uniswap quote adapter, `/api/analyze`, live analysis UI, Sepolia deploys and swap scripts (`docs/scripts/`), autonomous runner, PR reviews, task prompts for the team, docs |
 | Enes Çeçen | Claude Code | Pre-sign revalidation, signed trade flow, autonomous status and activity log UI, Uniswap feedback (`FEEDBACK.md`), PR reviews |
 | Cuma Aksoy | Google Antigravity CLI (Gemini) | Contract interfaces, PriceMath, TradeVault and SwapRouter02 adapter with tests, Sepolia fork tests, contract hooks and trade actions UI, autonomous policy functions, autonomous log store and API, demo scenes, PR reviews |
-| Yılmaz Doğan | Codex (ChatGPT) | Market/Risk/Cost agents, analysis and approval UI, trade flow reducer, autonomous policy UI, README sections, demo video script, PR reviews. ImageGen was used only for logo drafts before kickoff; they are not in the project. |
+| Yılmaz Doğan | Codex (ChatGPT) | Market/Risk/Cost agents, analysis and approval UI, trade flow reducer, autonomous policy UI, README sections, demo video script, PR reviews. ImageGen: logo drafts before kickoff (not used anywhere), and after kickoff a cover image draft made from a shield sketch we supplied. The cover draft is not in the repository; if a cover image appears on the submission page, it is this AI-generated draft. |
 
 ## Pre-hackathon planning disclosure
 
