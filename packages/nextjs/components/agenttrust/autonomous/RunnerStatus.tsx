@@ -1,24 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { type Address, formatUnits, parseAbi, zeroAddress } from "viem";
-import { hardhat, sepolia } from "viem/chains";
-import { useAccount, useChainId, useReadContracts } from "wagmi";
+import { type Address, formatUnits, zeroAddress } from "viem";
+import { useAccount, useChainId } from "wagmi";
+import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { nowUnixSeconds } from "~~/lib/time";
-import { contracts } from "~~/utils/scaffold-eth/contract";
+import type { AllowedChainIds } from "~~/utils/scaffold-eth";
 
 /**
  * T28: autonomous policy status (ARCHITECTURE.md 10.4).
- * Reads TradeVault.policies / spentToday / spentDay on-chain (added by T25).
- * Uses a minimal ABI because deployedContracts.ts on main predates T25; once a T25 deployment is
- * regenerated these reads can move to useScaffoldReadContract without changing the output.
+ * Reads TradeVault.policies / spentToday / spentDay (T25) with useScaffoldReadContract, so the
+ * address and ABI come from deployedContracts.ts and the values refresh on every new block.
  */
-export const runnerStatusAbi = parseAbi([
-  "function policies(address user) view returns (address agent, uint256 maxAmountPerTrade, uint256 dailyLimit, uint256 maxUsdcPerEthX6, uint16 maxSlippageBps, uint64 validUntil)",
-  "function spentToday(address user) view returns (uint256)",
-  "function spentDay(address user) view returns (uint256)",
-]);
 
 const SECONDS_PER_DAY = 86_400;
 
@@ -86,25 +80,13 @@ export function formatDuration(seconds: number): string {
 
 const usdc = (v: bigint) => `${formatUnits(v, USDC_DECIMALS)} USDC`;
 
-/**
- * @param user policy owner; defaults to the connected wallet.
- * @param vaultAddress optional TradeVault override (e.g. a T25 deployment not yet in deployedContracts.ts).
- */
-export function RunnerStatus({
-  user,
-  vaultAddress,
-  refreshMs = 10_000,
-}: {
-  user?: Address;
-  vaultAddress?: Address;
-  refreshMs?: number;
-}) {
+/** @param user policy owner; defaults to the connected wallet. */
+export function RunnerStatus({ user }: { user?: Address }) {
   const { address } = useAccount();
-  const chainId = useChainId();
+  const chainId = useChainId() as AllowedChainIds;
   const owner = user ?? address;
-  const vault: Address | undefined =
-    vaultAddress ??
-    (chainId === hardhat.id || chainId === sepolia.id ? contracts?.[chainId]?.TradeVault?.address : undefined);
+  const { data: vaultInfo } = useDeployedContractInfo({ contractName: "TradeVault", chainId });
+  const vault = vaultInfo?.address;
 
   const [now, setNow] = useState(nowUnixSeconds());
   useEffect(() => {
@@ -112,21 +94,26 @@ export function RunnerStatus({
     return () => clearInterval(timer);
   }, []);
 
-  const enabled = Boolean(vault && owner);
-  const { data, error, isLoading } = useReadContracts({
-    allowFailure: false,
-    contracts:
-      vault && owner
-        ? ([
-            { address: vault, abi: runnerStatusAbi, functionName: "policies", args: [owner], chainId },
-            { address: vault, abi: runnerStatusAbi, functionName: "spentToday", args: [owner], chainId },
-            { address: vault, abi: runnerStatusAbi, functionName: "spentDay", args: [owner], chainId },
-          ] as const)
-        : [],
-    query: { enabled, refetchInterval: refreshMs, retry: false },
+  // args with undefined disable the read until a wallet is known; values refresh on every block (watch).
+  const args = [owner] as const;
+  const policyRead = useScaffoldReadContract({ contractName: "TradeVault", functionName: "policies", args, chainId });
+  const spentTodayRead = useScaffoldReadContract({
+    contractName: "TradeVault",
+    functionName: "spentToday",
+    args,
+    chainId,
   });
+  const spentDayRead = useScaffoldReadContract({ contractName: "TradeVault", functionName: "spentDay", args, chainId });
 
-  const view = data ? deriveRunnerStatus(data[0] as PolicyTuple, data[1] as bigint, data[2] as bigint, now) : undefined;
+  const enabled = Boolean(vault && owner);
+  const error = policyRead.error ?? spentTodayRead.error ?? spentDayRead.error;
+  const isLoading = policyRead.isLoading || spentTodayRead.isLoading || spentDayRead.isLoading;
+  const data =
+    policyRead.data !== undefined && spentTodayRead.data !== undefined && spentDayRead.data !== undefined
+      ? ([policyRead.data, spentTodayRead.data, spentDayRead.data] as const)
+      : undefined;
+
+  const view = data ? deriveRunnerStatus(data[0] as PolicyTuple, data[1], data[2], now) : undefined;
 
   return (
     <section aria-label="Autonomous runner status" className="card border border-base-300 bg-base-100">
