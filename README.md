@@ -107,6 +107,9 @@ No project code existed before kickoff. The first commit is the unmodified Scaff
 | TradeVault (first version: manual mode only, verified source) | [`0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1`](https://sepolia.etherscan.io/address/0xe33684C72188C0FFBc200E8a26e1bd9Fee2c69A1#code) |
 | Deploy script | [`packages/foundry/script/DeployTradeVault.s.sol`](packages/foundry/script/DeployTradeVault.s.sol) |
 | Sample swap through the first TradeVault | [`executeBuy` tx](https://sepolia.etherscan.io/tx/0xab3a1f7ca7faa30a4b0bf98f1c1307c98526a0877509a47f4c504eb091bc4d1a): 5 USDC → 0.000105629376618897 WETH; on-chain minimum 0.000104573082852709 WETH (quote − 1%) |
+| Sample autonomous trade (current TradeVault) | [`executeBuyFor` tx](https://sepolia.etherscan.io/tx/0xd8a7dfa541943db0c64eaf1a933d1eb0a71c928c8cf8f3a97e43916a49b84e9e), block 12271002. The [agent](https://sepolia.etherscan.io/address/0x58aAb78686218ab0Df43DC5D9F6eF9428d2822D5) submitted the trade. 5 USDC bought 0.000106246254168039 WETH (106246254168039 wei), sent directly to the [user](https://sepolia.etherscan.io/address/0x1CBA7da7EF26fA520D78f769241A884D9a90666a). |
+
+For the autonomous sample, Market, Risk and Cost all voted YES (PROPOSED). The policy allowed 5 USDC per trade and 10 USDC per day, with a 49,500 USDC/ETH cap (about 5% above the fresh Sepolia quote of 47,076) and 1% slippage. After the trade, `spentToday` was 5 USDC. The agent and TradeVault each held 0 USDC and 0 WETH.
 
 The Sepolia test pool prices ETH at about 47,000 USDC. That is a testnet value, not the market price.
 For the sample swap the max price was set 2% above the fresh quote, and TradeVault checked the price floor, slippage, deadline and request ID on-chain.
