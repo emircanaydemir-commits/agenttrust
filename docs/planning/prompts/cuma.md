@@ -280,3 +280,54 @@ GÖREV 3: Çeçen'in scaffold okumaları PR'ı (t28c-scaffold-reads) açılınca
 - Davranış aynı mı (Active/Inactive, kalan günlük limit, süre dolması)? Yalnızca RunnerStatus ve testi mi değişmiş?
 - Sonuç: gh pr review <no> --approve veya --request-changes.
 ```
+
+---
+
+# Report T35
+
+## 5. Bu Görevde AI Aracına Verilen Yeni Promptlar
+*(Önceki raporlardakiler tekrar edilmemiştir; gizli bilgi içermez.)*
+
+### 5.1 Emircan'dan gelen güncellenmiş görev promptu (`Cuma10.md`, 4 Ara 20:42)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust), repo WSL'de ~/agenttrust.
+Repodaki CLAUDE.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+GÖREV 1: PR #43 incelemesi (Yılmaz, docs/DEMO.md otonom sahne). İnceleyen artık sensin.
+- Sahne 4 sayfadaki gerçek bileşenlerle (RunnerStatus, ActivityLog) ve README "Run the autonomous runner" ile uyumlu mu?
+- Simüle kayıtlar gerçekmiş gibi anlatılmıyor mu? Demo koşulları (≈47k USDC/ETH, ~%5 fiyat payı) söyleniyor mu?
+- Sonuç: gh pr review 43 --approve veya --request-changes.
+
+GÖREV 2: Kendi promptlarını repoya ekle (dal: cuma-prompts, dosya: docs/planning/prompts/cuma.md).
+- Report T34b bölümünü mevcut biçimle ekle, gizli bilgi/Windows yolu çıkar, kod blokları dengeli olsun.
+- Commit: docs(planning): add Cuma's latest task prompts. PR (inceleyen Yılmaz).
+
+GÖREV 3: /api/health INVALID_CONFIG düzeltmesi (dal: t35-health-config, main'den).
+- Dosyalar: app/api/health/route.ts (+ gerekirse lib/env.ts) ve test.
+- Hata olunca hangi env DEĞİŞKEN ADLARININ eksik/yanlış olduğunu dönsün ("invalid": [...]). ASLA değer, URL ya da anahtar dönmesin.
+- Önce test, sonra düzelt. vitest, check-types, next:lint. Commit: fix(health): name the invalid env variables. PR (inceleyen Yılmaz).
+
+GÖREV 4: #42'deki kırılgan testi sağlamlaştır (dal: t34c-test-cleanup, yalnızca simulated-wallet.test.ts).
+- Commit: test(trade): check wallet pinning by behaviour. PR (inceleyen Yılmaz).
+```
+
+### 5.2 Emircan'dan gelen T36 görev promptu (`Cuma11.md`, 4 Ara 21:09)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust), repo WSL'de ~/agenttrust.
+Repodaki CLAUDE.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+GÖREV 1: #46'yı Yılmaz'ın isteğine göre düzelt (aynı dal t34c-test-cleanup, yeni commit; amend yok).
+- İstek: test, simüle analizde sayfanın BAĞLI cüzdanı TradeActions'a aktardığını da doğrulamalı
+  (yalnızca saf fonksiyonlar değil). Örn. app/page.tsx'te TradeActions'a giden analyzedFor/wallet değerini üreten
+  küçük saf yardımcıyı çıkarıp onu test et ya da sayfayı Testing Library ile render edip props'u kontrol et.
+  page.tsx'i metin olarak okuma (readFileSync) YOK.
+- Davranış değişmesin. vitest, check-types, next:lint. Sonra Yılmaz'a yeniden inceleme iste: gh pr edit 46 --add-reviewer YilmazD90
+
+GÖREV 2: PR #47 incelemesi (Yılmaz'ın prompt PR'ı, yalnızca docs/planning/prompts/yilmaz.md).
+- Kod blokları dengeli mi, gizli bilgi (anahtar, RPC URL, e-posta) yok mu, metin değiştirilmemiş mi?
+- Sonuç: gh pr review 47 --approve veya --request-changes -b "...".
+
+GÖREV 3: T35 promptunu cuma.md'ye ekle (rapordaki "5.1 Cuma10.md" bölümü + bu mesaj).
+- Dal: cuma-prompts-2 (main'den; #45 main'de). Yalnızca docs/planning/prompts/cuma.md.
+- Commit: docs(planning): add Cuma's T35 prompts. PR (inceleyen Yılmaz).
+```
