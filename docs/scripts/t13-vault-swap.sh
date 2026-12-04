@@ -8,7 +8,7 @@
 #   When the script prints "APPROVE", open http://127.0.0.1:9545 (NOT localhost:9545), connect MetaMask with
 #   the ME account on Sepolia, then confirm: approve 5 USDC to TradeVault (skipped if already set), then executeBuy.
 # Demo rule (docs/UNISWAP_NOTES.md): the testnet pool price is ~47k USDC/ETH, so the max price is set from the
-# fresh quote (+2%) and minOut = min(price floor, quote - 1% slippage), both enforced on-chain by TradeVault.
+# fresh quote (+2%) and minOut = max(price floor, quote - 1% slippage), both enforced on-chain by TradeVault.
 # Note: MetaMask may upgrade the account to a smart account (EIP-7702) and send executeBuy as a type-4 tx through
 # its DelegationManager (redeemDelegations). The vault still sees the user as msg.sender (SwapExecuted.user = ME).
 export PATH="$HOME/.foundry/bin:$PATH"
