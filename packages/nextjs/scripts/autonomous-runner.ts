@@ -31,7 +31,9 @@ import {
   initialRunnerState,
   runRound,
 } from "~~/lib/autonomous/runner-core";
+import { assertRunnerAgentEns } from "~~/lib/autonomous/runner-ens";
 import { extractContractErrorName } from "~~/lib/contract-errors";
+import { PERMISSIONED_RESOLVER_ABI, publishAgentStatus } from "~~/lib/ens/status-publisher";
 import { getServerEnv } from "~~/lib/env";
 import { getMarketDataProvider } from "~~/lib/market-data";
 import { nowUnixSeconds } from "~~/lib/time";
@@ -92,6 +94,21 @@ async function main() {
   const transport = http(env.USE_MOCKS ? "http://127.0.0.1:8545" : env.RPC_URL, { timeout: 15_000, retryCount: 1 });
   const publicClient = createPublicClient({ chain, transport });
   const walletClient = createWalletClient({ chain, transport, account });
+
+  if (env.RUNNER_AGENT_ENS) {
+    const ensClient =
+      chainId === sepolia.id
+        ? publicClient
+        : createPublicClient({ chain: sepolia, transport: http(env.RPC_URL, { timeout: 15_000, retryCount: 1 }) });
+    try {
+      const ensCheck = await assertRunnerAgentEns(ensClient, env.RUNNER_AGENT_ENS, account.address);
+      if (ensCheck.checked) {
+        console.log(`[runner] ENS verified: ${ensCheck.name} -> ${short(ensCheck.address)}`);
+      }
+    } catch (error) {
+      fail(error instanceof Error ? error.message : "ENS name does not match the agent wallet");
+    }
+  }
   const abi = vault.abi as typeof deployedContracts extends Record<number, { TradeVault: { abi: infer A } }>
     ? A
     : never;
@@ -175,6 +192,41 @@ async function main() {
       return receipt.status;
     },
     appendLog: appendLogEntry,
+    onWarning: message => console.warn(`[runner] warning: ${message}`),
+    ...(env.RUNNER_AGENT_ENS && chainId === sepolia.id
+      ? {
+          publishStatus: async status => {
+            const res = await publishAgentStatus({
+              ensName: env.RUNNER_AGENT_ENS,
+              agentAddress: account.address,
+              payload: status,
+              client: {
+                getEnsResolver: ({ name }) => publicClient.getEnsResolver({ name }),
+                hasSetTextRole: async ({ resolver, resource, roleBitmap, account: acc }) =>
+                  publicClient.readContract({
+                    address: resolver,
+                    abi: PERMISSIONED_RESOLVER_ABI,
+                    functionName: "hasRoles",
+                    args: [resource, roleBitmap, acc],
+                  }),
+                setText: async ({ resolver, dnsName, key, value }) =>
+                  walletClient.writeContract({
+                    address: resolver,
+                    abi: PERMISSIONED_RESOLVER_ABI,
+                    functionName: "setText",
+                    args: [dnsName, key, value],
+                    account,
+                    chain,
+                  }),
+              },
+            });
+            if (res.status === "published") {
+              console.log(`[runner] ENS status published to ${env.RUNNER_AGENT_ENS} (${short(res.txHash)})`);
+            }
+            return res;
+          },
+        }
+      : {}),
   };
 
   console.log(

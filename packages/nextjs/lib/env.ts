@@ -7,6 +7,7 @@
  * - Fails with one clear error listing every problem.
  */
 import { z } from "zod";
+import { isEnsName, normalizeEnsName } from "~~/lib/ens/agent-identity";
 
 const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 
@@ -54,6 +55,14 @@ const schema = z
     ),
     POLL_INTERVAL_S: positiveInt(60),
     COOLDOWN_S: positiveInt(600),
+    RUNNER_AGENT_ENS: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine(v => isEnsName(v), "must be a valid ENS name (e.g. agent.example.eth)")
+        .transform(v => normalizeEnsName(v)!)
+        .optional(),
+    ),
 
     USE_MOCKS: boolFlag(false),
   })

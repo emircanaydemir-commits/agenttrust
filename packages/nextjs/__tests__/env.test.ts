@@ -54,4 +54,14 @@ describe("parseServerEnv", () => {
       expect(String(e)).not.toContain(secret);
     }
   });
+
+  it("treats RUNNER_AGENT_ENS as optional, normalizes valid names, and rejects invalid ones", () => {
+    expect(parseServerEnv({ USE_MOCKS: "true", RUNNER_AGENT_ENS: "" }).RUNNER_AGENT_ENS).toBeUndefined();
+    expect(parseServerEnv({ USE_MOCKS: "true", RUNNER_AGENT_ENS: "  Agent.AgentTrust.ETH  " }).RUNNER_AGENT_ENS).toBe(
+      "agent.agenttrust.eth",
+    );
+    expect(() => parseServerEnv({ USE_MOCKS: "true", RUNNER_AGENT_ENS: "not-a-valid-ens" })).toThrow(
+      /RUNNER_AGENT_ENS/,
+    );
+  });
 });

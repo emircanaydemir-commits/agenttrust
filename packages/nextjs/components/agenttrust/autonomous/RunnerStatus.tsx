@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import { type Address, formatUnits, zeroAddress } from "viem";
 import { useAccount, useChainId } from "wagmi";
+import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
+import {
+  useConfiguredAgentEns,
+  useVerifiedAgentIdentity,
+} from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { nowUnixSeconds } from "~~/lib/time";
@@ -81,7 +86,7 @@ export function formatDuration(seconds: number): string {
 const usdc = (v: bigint) => `${formatUnits(v, USDC_DECIMALS)} USDC`;
 
 /** @param user policy owner; defaults to the connected wallet. */
-export function RunnerStatus({ user }: { user?: Address }) {
+export function RunnerStatus({ user, candidateEnsName }: { user?: Address; candidateEnsName?: string | null }) {
   const { address } = useAccount();
   const chainId = useChainId() as AllowedChainIds;
   const owner = user ?? address;
@@ -114,6 +119,12 @@ export function RunnerStatus({ user }: { user?: Address }) {
       : undefined;
 
   const view = data ? deriveRunnerStatus(data[0] as PolicyTuple, data[1], data[2], now) : undefined;
+  const configuredEnsName = useConfiguredAgentEns();
+  const ensCandidate = candidateEnsName ?? configuredEnsName;
+  const { identity: agentIdentity } = useVerifiedAgentIdentity(
+    view && view.state !== "none" ? view.agent : undefined,
+    ensCandidate,
+  );
 
   return (
     <section aria-label="Autonomous runner status" className="card border border-base-300 bg-base-100">
@@ -193,7 +204,9 @@ export function RunnerStatus({ user }: { user?: Address }) {
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-base-content/70">Agent wallet</dt>
-                <dd className="m-0 break-all font-mono text-xs">{view.agent}</dd>
+                <dd className="m-0">
+                  <AgentIdentityBadge agent={view.agent} identity={agentIdentity} />
+                </dd>
               </div>
             </dl>
           </>
