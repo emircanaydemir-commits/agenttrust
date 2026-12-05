@@ -10,6 +10,9 @@ export type GuardrailRow = {
   scenario: Scenario;
   state: "pending" | "running" | "skipped" | "done";
   result?: ScenarioResult;
+  accepted?: boolean;
+  /** Captured with the scenario inputs so daily spend refreshes cannot change historical details. */
+  snapshot?: { policy: GuardrailPolicy; remaining: bigint };
 };
 
 export interface GuardrailContextInput {
