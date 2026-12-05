@@ -204,7 +204,7 @@ Uniswap, USDC → WETH takasının gerçekleştirildiği likidite ve takas altya
 - Gerçek para veya mainnet işlemleri.
 - Kalıcı USDC depozitosu, kullanıcı bakiyesi, `deposit()` / `withdraw()` modeli.
 - ETH satışı (`WETH → USDC`), ikinci parite veya başka tokenlar.
-- TWAP, oracle veya birden fazla piyasa veri kaynağı.
+- Harici oracle veya birden fazla piyasa veri kaynağı. (Güncelleme, 5 Ara 2026: Cost ajanı artık teklifi aynı Uniswap havuzunun kendi 30 dakikalık ortalamasıyla (TWAP) karşılaştırıyor; karar ekip liderinin, ayrıntı ARCHITECTURE.md 7.4. Harici oracle hâlâ kapsam dışı.)
 - Birden fazla blockchain desteği.
 - İki router'ın paralel geliştirilmesi.
 - Genel ajan hizmet pazaryeri, kapalı zarf açık artırma veya gelişmiş portföy/strateji pazarı.

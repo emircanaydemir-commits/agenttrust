@@ -20,6 +20,7 @@ Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no r
 2. The decision engine requires Risk and Cost approval. In manual mode, a Market `NO` or `ABSTAIN` requires explicit acknowledgment. Missing, stale, or invalid data prevents a proposal.
 3. In manual mode, the user reviews the exact quote and minimum output, approves USDC as needed, and signs the swap. TradeVault enforces the minimum output and deadline.
 4. Autonomous mode uses a separate onchain policy with an authorized agent, expiry, per-trade and daily spending limits, and price and slippage caps. It also requires a Market `YES` vote. The user can revoke the policy to remove future agent authority. This mode requires a deployment that supports agent policies.
+5. On `/autonomous`, **Test my guardrails** simulates trades that break each policy limit, plus one trade inside the limits, against TradeVault with `eth_call`. It shows the contract's real answer (for example `PolicyLimitExceeded`), and nothing is sent, signed or spent.
 
 ## Run locally
 
@@ -153,6 +154,11 @@ Where the Uniswap integration lives (links pinned to a commit):
 - [`quote.ts` L117–L131](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/nextjs/lib/uniswap/quote.ts#L117-L131):
   the QuoterV2 quote, `quoteExactInputSingle` called with `eth_call` (viem `simulateContract`) on the same route
   as the swap (USDC → WETH, fee 500, `sqrtPriceLimitX96 = 0`).
+- [`twap.ts` L187–L210](https://github.com/emircanaydemir-commits/agenttrust/blob/ad1618a4f2c4a3c14522dd749324423f03647f11/packages/nextjs/lib/uniswap/twap.ts#L187-L210) and [`cost.ts` L84–L130](https://github.com/emircanaydemir-commits/agenttrust/blob/ad1618a4f2c4a3c14522dd749324423f03647f11/packages/nextjs/lib/agents/cost.ts#L84-L130):
+  the average-price guard. The Cost agent reads the 30-minute average of the same pool from its on-chain
+  oracle (`IUniswapV3Pool.observe`, pool found with `factory.getPool`) and votes NO when the QuoterV2 quote
+  is more than 2% above it, or when the average cannot be read. This catches a pool price that was pushed
+  up for a moment, even if it is still under the user's price limit.
 
 ## ENS agent identity
 
