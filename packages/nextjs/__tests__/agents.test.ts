@@ -2,8 +2,10 @@ import { cost } from "../lib/agents/cost";
 import { market } from "../lib/agents/market";
 import { risk } from "../lib/agents/risk";
 import { describe, expect, it } from "vitest";
+import { BPS_DENOMINATOR, MAX_TWAP_PREMIUM_BPS } from "~~/lib/constants";
+import { quotedUsdcPerEthX6 } from "~~/lib/pricing/math";
 import type { MarketSnapshot, Quote, UserConditions } from "~~/lib/types";
-import type { PoolTwap } from "~~/lib/uniswap/twap";
+import { type PoolTwap, tickToUsdcPerEthX6 } from "~~/lib/uniswap/twap";
 
 const now = 1_800_000_000;
 const snapshot: MarketSnapshot = {
@@ -181,6 +183,32 @@ describe("cost with the Uniswap pool average (TWAP)", () => {
       vote: "NO",
       reasonCode: "STALE_QUOTE",
     });
+  });
+  it("decides the exact 200 bps boundary against a tick-converted average (bigint end to end)", () => {
+    // Average from the Sepolia pool tick, converted with the integer TickMath port.
+    const average = tickToUsdcPerEthX6(168731, true);
+    const amountIn = 1_000_000_000n; // 1,000 USDC
+    const limitPrice = (average * BigInt(BPS_DENOMINATOR + MAX_TWAP_PREMIUM_BPS)) / BigInt(BPS_DENOMINATOR);
+    const outAtLimit = (amountIn * 10n ** 18n) / limitPrice;
+    const wide = { ...conditions, amountInUsdc6: amountIn.toString(), maxUsdcPerEthX6: (average * 2n).toString() };
+    const votes = new Set<string>();
+    // Walk the quoted output across the boundary; every vote must equal the exact integer rule.
+    for (let step = -2_000_000n; step <= 2_000_000n; step += 250_000n) {
+      const quoteOut = outAtLimit + step;
+      const price = quotedUsdcPerEthX6(amountIn, quoteOut);
+      const candidate: Quote = {
+        ...quote,
+        amountInUsdc6: amountIn.toString(),
+        quoteOutWethWei: quoteOut.toString(),
+        quotedUsdcPerEthX6: price.toString(),
+      };
+      const expected =
+        price * BigInt(BPS_DENOMINATOR) <= average * BigInt(BPS_DENOMINATOR + MAX_TWAP_PREMIUM_BPS) ? "YES" : "NO";
+      const result = cost(candidate, wide, now, { ...twap, twapUsdcPerEthX6: average.toString() });
+      expect(result.vote).toBe(expected);
+      votes.add(result.vote);
+    }
+    expect(votes).toEqual(new Set(["YES", "NO"]));
   });
   it("does not run the average check on a missing quote", () => {
     expect(cost(null, conditions, now, twap)).toMatchObject({ vote: "NO", reasonCode: "QUOTE_UNAVAILABLE" });

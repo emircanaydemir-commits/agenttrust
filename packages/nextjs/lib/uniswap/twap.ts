@@ -1,5 +1,5 @@
 import { QuoteError } from "./quote";
-import { TWAP_WINDOW_S } from "~~/lib/constants";
+import { ONE_ETHER_WEI, TWAP_WINDOW_S } from "~~/lib/constants";
 import { nowUnixSeconds } from "~~/lib/time";
 
 /**
@@ -79,7 +79,6 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 // Uniswap v3 TickMath bounds.
 const MIN_TICK = -887272;
 const MAX_TICK = 887272;
-const ONE_ETHER = 1e18;
 
 /** Average tick between two cumulative readings, rounded toward negative infinity (OracleLibrary.consult). */
 export function averageTick(tickCumulativeStart: bigint, tickCumulativeEnd: bigint, windowSeconds: number): number {
@@ -96,24 +95,66 @@ export function averageTick(tickCumulativeStart: bigint, tickCumulativeEnd: bigi
   return Number(tick);
 }
 
+// Q128.128 multipliers from Uniswap v3-core TickMath.getSqrtRatioAtTick, one per bit of |tick|.
+// Source: https://github.com/Uniswap/v3-core/blob/main/contracts/libraries/TickMath.sol
+const TICK_MULTIPLIERS: readonly bigint[] = [
+  0xfffcb933bd6fad37aa2d162d1a594001n,
+  0xfff97272373d413259a46990580e213an,
+  0xfff2e50f5f656932ef12357cf3c7fdccn,
+  0xffe5caca7e10e4e61c3624eaa0941cd0n,
+  0xffcb9843d60f6159c9db58835c926644n,
+  0xff973b41fa98c081472e6896dfb254c0n,
+  0xff2ea16466c96a3843ec78b326b52861n,
+  0xfe5dee046a99a2a811c461f1969c3053n,
+  0xfcbe86c7900a88aedcffc83b479aa3a4n,
+  0xf987a7253ac413176f2b074cf7815e54n,
+  0xf3392b0822b70005940c7a398e4b70f3n,
+  0xe7159475a2c29b7443b29c7fa6e889d9n,
+  0xd097f3bdfd2022b8845ad8f792aa5825n,
+  0xa9f746462d870fdf8a65dc1f90e061e5n,
+  0x70d869a156d2a1b890bb3df62baf32f7n,
+  0x31be135f97d08fd981231505542fcfa6n,
+  0x9aa508b5b7a84e1c677de54f3e99bc9n,
+  0x5d6af8dedb81196699c329225ee604n,
+  0x2216e584f5fa1ea926041bedfe98n,
+  0x48a170391f7dc42444e8fa2n,
+];
+const Q128 = 1n << 128n;
+const Q192 = 1n << 192n;
+const UINT256_MAX = (1n << 256n) - 1n;
+
 /**
- * Converts a pool tick to USDC per ETH with 6 decimals.
- * A v3 tick means price = 1.0001^tick, in raw token1 units per raw token0 unit.
- * Floating point is used on purpose: the result feeds a tolerance check measured in whole basis
- * points, and the error here is far below one basis point. It is never used to build swap amounts.
+ * sqrt(1.0001^tick) as a Q64.96 fixed-point number: a bigint port of Uniswap v3-core
+ * TickMath.getSqrtRatioAtTick, step for step (same constants, same rounding up at the end).
  */
-export function tickToUsdcPerEthX6(tick: number, usdcIsToken0: boolean): bigint {
+export function getSqrtRatioAtTick(tick: number): bigint {
   if (!Number.isInteger(tick) || tick < MIN_TICK || tick > MAX_TICK) {
     throw new QuoteError("INVALID_DATA", "Tick is outside the Uniswap v3 range");
   }
-  const token1PerToken0 = Math.exp(tick * Math.log(1.0001));
+  const absTick = BigInt(Math.abs(tick));
+  let ratio = Q128;
+  TICK_MULTIPLIERS.forEach((multiplier, bit) => {
+    if ((absTick >> BigInt(bit)) & 1n) ratio = (ratio * multiplier) >> 128n;
+  });
+  if (tick > 0) ratio = UINT256_MAX / ratio;
+  return (ratio >> 32n) + (ratio % (1n << 32n) === 0n ? 0n : 1n);
+}
+
+/**
+ * Converts a pool tick to USDC per ETH with 6 decimals, in bigint math only (CLAUDE.md rule 4).
+ * The pool price is (sqrtPriceX96 / 2^96)^2, in raw token1 units per raw token0 unit.
+ * Rounded down: a slightly lower average makes the Cost check stricter, never looser.
+ */
+export function tickToUsdcPerEthX6(tick: number, usdcIsToken0: boolean): bigint {
+  const sqrtPriceX96 = getSqrtRatioAtTick(tick);
+  const ratioX192 = sqrtPriceX96 * sqrtPriceX96;
   // USDC is token0: ratio = WETH wei per USDC unit -> USDC units per 1 ETH = 1e18 / ratio.
   // WETH is token0: ratio = USDC units per WETH wei -> USDC units per 1 ETH = ratio * 1e18.
-  const usdcUnitsPerEth = usdcIsToken0 ? ONE_ETHER / token1PerToken0 : token1PerToken0 * ONE_ETHER;
-  if (!Number.isFinite(usdcUnitsPerEth) || usdcUnitsPerEth < 1 || usdcUnitsPerEth > Number.MAX_SAFE_INTEGER) {
+  const usdcUnitsPerEth = usdcIsToken0 ? (ONE_ETHER_WEI * Q192) / ratioX192 : (ratioX192 * ONE_ETHER_WEI) / Q192;
+  if (usdcUnitsPerEth <= 0n) {
     throw new QuoteError("INVALID_DATA", "TWAP price is outside supported limits");
   }
-  return BigInt(Math.round(usdcUnitsPerEth));
+  return usdcUnitsPerEth;
 }
 
 export const TWAP_TIMEOUT_MS = 5_000;

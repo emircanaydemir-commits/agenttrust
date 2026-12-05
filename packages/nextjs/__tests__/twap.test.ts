@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { getUniswapConfig } from "~~/lib/uniswap/config";
 import { QuoteError } from "~~/lib/uniswap/quote";
-import { type TwapRoute, averageTick, createUniswapTwapProvider, tickToUsdcPerEthX6 } from "~~/lib/uniswap/twap";
+import {
+  type TwapRoute,
+  averageTick,
+  createUniswapTwapProvider,
+  getSqrtRatioAtTick,
+  tickToUsdcPerEthX6,
+} from "~~/lib/uniswap/twap";
 
 const NOW = 1_796_470_000;
 const config = getUniswapConfig(11155111)!;
@@ -43,18 +49,46 @@ describe("averageTick", () => {
   });
 });
 
+describe("getSqrtRatioAtTick (bigint port of Uniswap v3-core TickMath)", () => {
+  it("matches the official constants at the range limits and at tick 0", () => {
+    // MIN_SQRT_RATIO and MAX_SQRT_RATIO from TickMath.sol; tick 0 is exactly 2^96.
+    expect(getSqrtRatioAtTick(-887272)).toBe(4295128739n);
+    expect(getSqrtRatioAtTick(887272)).toBe(1461446703485210103287273052203988822378723970342n);
+    expect(getSqrtRatioAtTick(0)).toBe(1n << 96n);
+  });
+  it("grows with the tick", () => {
+    expect(getSqrtRatioAtTick(SEPOLIA_TICK + 1)).toBeGreaterThan(getSqrtRatioAtTick(SEPOLIA_TICK));
+    expect(getSqrtRatioAtTick(-1)).toBeLessThan(1n << 96n);
+  });
+  it("rejects ticks outside the v3 range and non-integers", () => {
+    expect(() => getSqrtRatioAtTick(887273)).toThrow(QuoteError);
+    expect(() => getSqrtRatioAtTick(-887273)).toThrow(QuoteError);
+    expect(() => getSqrtRatioAtTick(1.5)).toThrow(QuoteError);
+  });
+});
+
 describe("tickToUsdcPerEthX6", () => {
-  it("converts the Sepolia pool tick to about 47,040 USDC per ETH (USDC is token0)", () => {
-    expect(tickToUsdcPerEthX6(SEPOLIA_TICK, true)).toBe(47_040_523_658n);
+  it("returns a bigint and uses no floating point: tick 0 is exactly 1e18 raw USDC units per ETH", () => {
+    expect(tickToUsdcPerEthX6(0, true)).toBe(10n ** 18n);
+    expect(tickToUsdcPerEthX6(0, false)).toBe(10n ** 18n);
+  });
+  it("reference vectors, USDC as token0 (our Sepolia pool)", () => {
+    expect(tickToUsdcPerEthX6(SEPOLIA_TICK, true)).toBe(47_040_523_657n); // 47,040.52 USDC/ETH
+    expect(tickToUsdcPerEthX6(168782, true)).toBe(46_801_239_643n); // live 30-minute average, 5 Dec 2026
+  });
+  it("reference vectors, WETH as token0 (opposite token order)", () => {
+    expect(tickToUsdcPerEthX6(-SEPOLIA_TICK, false)).toBe(47_040_523_657n);
+    expect(tickToUsdcPerEthX6(-168782, false)).toBe(46_801_239_643n);
   });
   it("gives a lower ETH price for a higher tick when USDC is token0", () => {
     expect(tickToUsdcPerEthX6(SEPOLIA_TICK + 100, true)).toBeLessThan(tickToUsdcPerEthX6(SEPOLIA_TICK, true));
   });
-  it("handles the opposite token order", () => {
-    // 1.0001^-168731 raw USDC per wei -> the same price when WETH is token0.
-    expect(tickToUsdcPerEthX6(-SEPOLIA_TICK, false)).toBe(47_040_523_658n);
+  it("one tick moves the price by about one basis point", () => {
+    const here = tickToUsdcPerEthX6(SEPOLIA_TICK, true);
+    const next = tickToUsdcPerEthX6(SEPOLIA_TICK - 1, true);
+    expect(((next - here) * 1_000_000n) / here).toBe(100n); // 1.0001x, in parts per million
   });
-  it("rejects ticks outside the v3 range and prices outside supported limits", () => {
+  it("rejects ticks outside the v3 range and prices that round down to zero", () => {
     expect(() => tickToUsdcPerEthX6(887273, true)).toThrow(QuoteError);
     expect(() => tickToUsdcPerEthX6(1.5, true)).toThrow(QuoteError);
     expect(() => tickToUsdcPerEthX6(800000, true)).toThrow(QuoteError);
@@ -82,7 +116,7 @@ describe("createUniswapTwapProvider", () => {
       pool: POOL,
       windowSeconds: 1800,
       averageTick: SEPOLIA_TICK,
-      twapUsdcPerEthX6: "47040523658",
+      twapUsdcPerEthX6: "47040523657",
       observedAtUnixSeconds: NOW,
     });
   });
