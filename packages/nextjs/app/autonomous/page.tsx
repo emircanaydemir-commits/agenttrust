@@ -6,8 +6,11 @@ import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { getAccount } from "wagmi/actions";
 import { ActivityLog } from "~~/components/agenttrust/autonomous/ActivityLog";
+import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
+import { AgentIdentityCard } from "~~/components/agenttrust/autonomous/AgentIdentityCard";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
+import { useReverseAgentIdentity } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
 import { readPolicyAllowanceAtBlock } from "~~/lib/policy-allowance";
@@ -33,6 +36,7 @@ export default function AutonomousPage() {
   const [approved, setApproved] = useState<{ context: string; draft: PolicyDraft; blockNumber: bigint } | null>(null);
   const [feedback, setFeedback] = useState<{ context: string; text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [formEnsName, setFormEnsName] = useState<string | null>(null);
   const running = useRef(false);
 
   const {
@@ -50,6 +54,9 @@ export default function AutonomousPage() {
 
   const ready = Boolean(address && vault && client && policy);
   const configured = Boolean(policy && policy[0] !== zeroAddress);
+  const { identity: policyAgentIdentity } = useReverseAgentIdentity(configured && policy ? policy[0] : undefined);
+  const activeEnsName = policyAgentIdentity?.name ?? formEnsName;
+  const activeVerificationStatus = policyAgentIdentity ? policyAgentIdentity.status : null;
   const approval = approved?.context === context ? approved : null;
   const message = feedback?.context === context ? feedback : null;
 
@@ -204,7 +211,9 @@ export default function AutonomousPage() {
             <dl className="grid gap-2 break-words text-sm sm:grid-cols-2">
               <div>
                 <dt>Agent</dt>
-                <dd>{policy[0]}</dd>
+                <dd>
+                  <AgentIdentityBadge agent={policy[0]} identity={policyAgentIdentity} />
+                </dd>
               </div>
               <div>
                 <dt>Per trade</dt>
@@ -233,6 +242,7 @@ export default function AutonomousPage() {
         </section>
       )}
       <RunnerStatus />
+      <AgentIdentityCard ensName={activeEnsName} verificationStatus={activeVerificationStatus} />
       <p className="m-0 text-sm" role="note">
         Manual USDC approvals share this allowance and can change the autonomous budget.
       </p>
@@ -247,6 +257,7 @@ export default function AutonomousPage() {
           setFeedback(null);
         }}
         onError={text => setFeedback({ context, text, error: true })}
+        onResolvedEnsName={setFormEnsName}
       />
       <section aria-label="Revoke agent policy" className="rounded border border-base-300 bg-base-100 p-4">
         <button
