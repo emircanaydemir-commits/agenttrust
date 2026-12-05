@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
 import { sepolia } from "viem/chains";
 import { useAccount, useSwitchChain } from "wagmi";
+import { HistoryEmptyState } from "~~/components/agenttrust/history/HistoryEmptyState";
 import { useScaffoldEventHistory } from "~~/hooks/scaffold-eth";
 import { TRADE_VAULT_DEPLOY_BLOCK } from "~~/lib/constants";
 import { explorerTxUrl } from "~~/lib/explorer";
@@ -49,7 +49,7 @@ export function TradeHistory() {
   }, [data]);
 
   if (!isConnected || !address) {
-    return <p className="m-0 text-base-content/80">Connect your wallet to see your trades.</p>;
+    return <HistoryEmptyState kind="no-wallet" />;
   }
 
   if (!onSepolia) {
@@ -93,19 +93,7 @@ export function TradeHistory() {
   }
 
   if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <p className="m-0">No trades yet.</p>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/" className="btn btn-sm btn-primary">
-            Manual
-          </Link>
-          <Link href="/autonomous" className="btn btn-sm btn-outline">
-            Autonomous
-          </Link>
-        </div>
-      </div>
-    );
+    return <HistoryEmptyState kind="no-trades" />;
   }
 
   return (
