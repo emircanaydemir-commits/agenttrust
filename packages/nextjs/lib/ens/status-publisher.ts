@@ -33,6 +33,7 @@ export const PERMISSIONED_RESOLVER_ABI = parseAbi([
   "function grantSetterRoles(bytes setter, address account) returns (bool)",
   "function revokeRoles(uint256 resource, uint256 roleBitmap, address account) returns (bool)",
   "function hasRoles(uint256 resource, uint256 roleBitmap, address account) view returns (bool)",
+  "function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)",
 ]);
 
 /** TradeVault SwapExecuted(address,bytes32,uint256,uint256,uint256,bool) event topic0. */
@@ -65,6 +66,53 @@ export function encodeGrantTextKeySetter(key: string = AGENT_STATUS_TEXT_KEY): H
     functionName: "setText",
     args: ["0x", key, ""],
   });
+}
+
+export interface StatusRoleGrantPlan {
+  resolver: Address;
+  functionSignature: "grantSetterRoles(bytes,address)(bool)";
+  key: string;
+  setter: Hex;
+  account: Address;
+  resource: bigint;
+  resourceHex: Hex;
+  roleBitmap: bigint;
+}
+
+/**
+ * Pure builder for the ENSv2 PermissionedResolver `grantSetterRoles` call that delegates write
+ * access for a single text key (`agenttrust.status` by default) to `agentAddress`.
+ */
+export function buildStatusRoleGrantPlan(
+  resolver: Address,
+  agentAddress: Address,
+  key: string = AGENT_STATUS_TEXT_KEY,
+): StatusRoleGrantPlan {
+  if (!isAddress(resolver) || getAddress(resolver) === zeroAddress) {
+    throw new Error("Invalid resolver address.");
+  }
+  if (!isAddress(agentAddress) || getAddress(agentAddress) === zeroAddress) {
+    throw new Error("Invalid agent address.");
+  }
+  const resourceHex = keccak256(toHex(key));
+  return {
+    resolver: getAddress(resolver),
+    functionSignature: "grantSetterRoles(bytes,address)(bool)",
+    key,
+    setter: encodeGrantTextKeySetter(key),
+    account: getAddress(agentAddress),
+    resource: BigInt(resourceHex),
+    resourceHex,
+    roleBitmap: ROLE_SET_TEXT,
+  };
+}
+
+/** Formats a copy-pasteable `cast send --browser` command without embedding any RPC URL or key. */
+export function formatCastGrantCommand(plan: StatusRoleGrantPlan): string {
+  return (
+    `cast send ${plan.resolver} "${plan.functionSignature}" ${plan.setter} ${plan.account} ` +
+    `--rpc-url "$RPC_URL" --browser`
+  );
 }
 
 /** Builds and validates the compact JSON payload written to `agenttrust.status`. */

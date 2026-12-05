@@ -6,9 +6,11 @@ import {
   PERMISSIONED_RESOLVER_ABI,
   ROLE_SET_TEXT,
   SWAP_EXECUTED_TOPIC,
+  buildStatusRoleGrantPlan,
   dnsEncodeEnsName,
   encodeGrantTextKeySetter,
   formatAgentStatusPayload,
+  formatCastGrantCommand,
   publishAgentStatus,
   textKeyResource,
   verifyReportedTradeOnChain,
@@ -42,11 +44,44 @@ describe("ENSv2 Permissioned Resolver helpers", () => {
     expect(res1 > 0n).toBe(true);
   });
 
-  it("encodes setText('0x', 'agenttrust.status', '') for grantSetterRoles", () => {
+  it("encodes exact 458-char setText('0x', 'agenttrust.status', '') calldata for grantSetterRoles", () => {
+    const EXPECTED_SETTER_HEX =
+      "0xc7279f88" +
+      "0000000000000000000000000000000000000000000000000000000000000060" +
+      "0000000000000000000000000000000000000000000000000000000000000080" +
+      "00000000000000000000000000000000000000000000000000000000000000c0" +
+      "0000000000000000000000000000000000000000000000000000000000000000" +
+      "0000000000000000000000000000000000000000000000000000000000000011" +
+      "6167656e7474727573742e737461747573000000000000000000000000000000" +
+      "0000000000000000000000000000000000000000000000000000000000000000";
+    expect(EXPECTED_SETTER_HEX).toHaveLength(458);
+
     const setter = encodeGrantTextKeySetter();
+    expect(setter).toBe(EXPECTED_SETTER_HEX);
+    expect(setter).toHaveLength(458);
+
     const decoded = decodeFunctionData({ abi: PERMISSIONED_RESOLVER_ABI, data: setter });
     expect(decoded.functionName).toBe("setText");
     expect(decoded.args).toEqual(["0x", "agenttrust.status", ""]);
+  });
+
+  it("builds a complete grant plan and safe cast command without secrets or RPC URLs", () => {
+    const plan = buildStatusRoleGrantPlan(RESOLVER, AGENT);
+    expect(plan.resolver).toBe(getAddress(RESOLVER));
+    expect(plan.account).toBe(AGENT);
+    expect(plan.key).toBe("agenttrust.status");
+    expect(plan.roleBitmap).toBe(16n);
+    expect(plan.resourceHex).toBe("0xcdc059379d21b8d56dc26678d825ae7e2a8358b7c07c09aaf569163224a03711");
+    expect(plan.resource).toBe(93063984350776892682149199983131229637320718334706948231870114058937688930065n);
+    expect(plan.setter).toHaveLength(458);
+
+    const cmd = formatCastGrantCommand(plan);
+    expect(cmd).toContain(`cast send ${getAddress(RESOLVER)}`);
+    expect(cmd).toContain(plan.setter);
+    expect(cmd).toContain(AGENT);
+    expect(cmd).toContain('--rpc-url "$RPC_URL" --browser');
+    expect(cmd).not.toContain("http");
+    expect(cmd).not.toContain("private-key");
   });
 
   it("formats and validates the agenttrust.status JSON payload", () => {
