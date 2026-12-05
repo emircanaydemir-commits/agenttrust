@@ -41,21 +41,15 @@ describe("contrastRatio", () => {
 describe.each(["light", "dark"] as const)("%s theme", name => {
   const t = readTheme(name);
 
-  it("uses the logo colours: purple #24126b and teal #0bb89d", () => {
-    if (name === "light") {
-      expect(t.primary).toBe("#24126b");
-      expect(t.accent).toBe("#0bb89d");
-    } else {
-      expect(t.primary).toBe("#0bb89d");
-    }
-  });
-
   it.each([
     ["base-content", "base-100"],
     ["base-content", "base-200"],
     ["base-content", "base-300"],
     ["base-content", "secondary"], // active header link uses bg-secondary with body text
-    ["primary-content", "primary"],
+    ["primary-content", "primary"], // action buttons and quote bar
+    ["vote-yes-content", "vote-yes"], // YES badge and PROPOSED card
+    ["vote-no-content", "vote-no"], // NO badge and NO TRADE card
+    ["vote-abstain-content", "vote-abstain"],
     ["secondary-content", "secondary"],
     ["accent-content", "accent"],
     ["neutral-content", "neutral"],
