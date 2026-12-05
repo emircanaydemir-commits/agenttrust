@@ -8,6 +8,7 @@ import { getAccount } from "wagmi/actions";
 import { ActivityLog } from "~~/components/agenttrust/autonomous/ActivityLog";
 import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { AgentIdentityCard } from "~~/components/agenttrust/autonomous/AgentIdentityCard";
+import { BrowserAgentCard } from "~~/components/agenttrust/autonomous/BrowserAgentCard";
 import { GuardrailTest } from "~~/components/agenttrust/autonomous/GuardrailTest";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
@@ -294,6 +295,7 @@ export default function AutonomousPage() {
         agentAddress={configured && policy ? policy[0] : null}
         userAddress={address}
       />
+      <BrowserAgentCard vault={vault} />
       <GuardrailTest />
       <p className="m-0 text-sm" role="note">
         Manual USDC approvals share this allowance and can change the autonomous budget.
