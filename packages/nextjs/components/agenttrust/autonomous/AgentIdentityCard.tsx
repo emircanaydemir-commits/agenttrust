@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { type Address, formatUnits } from "viem";
 import { sepolia } from "viem/chains";
-import { verificationBadgeInfo } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
+import { identityCardVerificationDisplay } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { useAgentProfile } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { useSepoliaEnsClient } from "~~/components/agenttrust/autonomous/useSepoliaEnsClient";
 import { USDC_DECIMALS } from "~~/lib/constants";
@@ -70,9 +70,11 @@ export function AgentIdentityCard({
     return null;
   }
 
-  const badge = verificationStatus
-    ? verificationBadgeInfo(verificationStatus)
-    : { label: "Not verified", className: "badge-ghost" };
+  const verification = identityCardVerificationDisplay({
+    verificationStatus,
+    hasWallet: Boolean(userAddress),
+    hasPolicy: Boolean(agentAddress),
+  });
   const currentMatch = verifyKey && matchState.key === verifyKey ? matchState.status : verifyKey ? "checking" : null;
 
   return (
@@ -82,7 +84,11 @@ export function AgentIdentityCard({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="card-title">Agent identity</h2>
             <span className="font-mono text-sm text-base-content/80">{profile.name}</span>
-            <span className={`badge badge-sm ${badge.className}`}>{badge.label}</span>
+            {verification.kind === "badge" ? (
+              <span className={`badge badge-sm ${verification.className}`}>{verification.label}</span>
+            ) : (
+              <span className="text-xs text-base-content/60">{verification.text}</span>
+            )}
           </div>
           <a href={profile.ensAppUrl} target="_blank" rel="noopener noreferrer" className="link text-xs">
             View on Sepolia ENS App
