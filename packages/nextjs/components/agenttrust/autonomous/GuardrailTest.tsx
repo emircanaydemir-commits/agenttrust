@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { type Address, zeroAddress } from "viem";
+import { sepolia } from "viem/chains";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { CheckCircleIcon, ShieldCheckIcon, ShieldExclamationIcon } from "@heroicons/react/24/outline";
+import {
+  useConfiguredAgentEns,
+  useVerifiedAgentIdentity,
+} from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
+import { scenarioDetails } from "~~/lib/guardrails/details";
 import {
   type GuardrailRow as Row,
   guardrailContextKey,
@@ -19,6 +25,7 @@ import {
   classifyResult,
   isPolicyActive,
   outcomeFromError,
+  remainingToday,
   summarize,
 } from "~~/lib/guardrails/scenarios";
 import { nowUnixSeconds } from "~~/lib/time";
@@ -126,13 +133,21 @@ export function GuardrailTest() {
         quoteOut,
         now,
       });
-      const next: Row[] = scenarios.map(scenario => ({ scenario, state: scenario.skip ? "skipped" : "pending" }));
+      const snapshot = {
+        policy: current,
+        remaining: remainingToday(current, spentToday as bigint, spentDay as bigint, now),
+      };
+      const next: Row[] = scenarios.map(scenario => ({
+        scenario,
+        snapshot,
+        state: scenario.skip ? "skipped" : "pending",
+      }));
       setRows([...next]);
 
       for (let i = 0; i < next.length; i++) {
         const { scenario } = next[i];
         if (scenario.skip) continue;
-        next[i] = { scenario, state: "running" };
+        next[i] = { scenario, snapshot, state: "running" };
         setRows([...next]);
         let outcome;
         try {
@@ -147,7 +162,13 @@ export function GuardrailTest() {
         } catch (error) {
           outcome = outcomeFromError(error);
         }
-        next[i] = { scenario, state: "done", result: classifyResult(scenario, outcome) };
+        next[i] = {
+          scenario,
+          snapshot,
+          state: "done",
+          result: classifyResult(scenario, outcome),
+          accepted: outcome.ok,
+        };
         setRows([...next]);
       }
     } catch {
@@ -200,29 +221,15 @@ export function GuardrailTest() {
         )}
 
         {rows && rows.length > 0 && (
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {rows.map(({ scenario, state, result }) => (
-              <li key={scenario.id} className="rounded-lg border border-base-300 bg-base-200/30 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-medium">{scenario.title}</span>
-                  <ResultBadge state={state} result={result} />
-                </div>
-                {state === "skipped" && <p className="mb-0 mt-1 text-xs text-base-content/70">{scenario.skip}</p>}
-                {result && (
-                  <p className="mb-0 mt-1 break-words text-xs text-base-content/80">
-                    {result.errorName && (
-                      <code className="mr-1.5 rounded bg-error/10 px-1.5 py-0.5 font-mono text-error">
-                        {result.errorName}
-                      </code>
-                    )}
-                    {result.reason}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <GuardrailResults
+            key={run.runId}
+            rows={rows}
+            finished={Boolean(finished)}
+            explorerUrl={
+              chainId === sepolia.id && vault ? `${sepolia.blockExplorers.default.url}/address/${vault.address}` : null
+            }
+          />
         )}
-
         {finished && (
           <p role="status" className="m-0 text-sm font-semibold">
             {summarize(
@@ -238,6 +245,153 @@ export function GuardrailTest() {
   );
 }
 
+function GuardrailResults({
+  rows,
+  finished,
+  explorerUrl,
+}: {
+  rows: Row[];
+  finished: boolean;
+  explorerUrl: string | null;
+}) {
+  const prefix = useId();
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const eligible = rows.filter(row => row.snapshot && (row.state === "done" || row.state === "skipped"));
+  const allExpanded = eligible.length > 0 && eligible.every(row => expanded.includes(row.scenario.id));
+  const configuredName = useConfiguredAgentEns();
+  const { identity } = useVerifiedAgentIdentity(rows[0]?.snapshot?.policy.agent, configuredName);
+  const agentName = identity?.status === "verified" ? identity.name : null;
+
+  return (
+    <>
+      {finished && eligible.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm self-start"
+          onClick={() => setExpanded(allExpanded ? [] : eligible.map(row => row.scenario.id))}
+        >
+          {allExpanded ? "Hide all details" : "Show all details"}
+        </button>
+      )}
+      <ul className="m-0 flex min-w-0 list-none flex-col gap-2.5 p-0">
+        {rows.map(({ scenario, state, result, snapshot, accepted }) => {
+          const details =
+            snapshot && (state === "done" || state === "skipped")
+              ? scenarioDetails(scenario, snapshot.policy, snapshot.remaining, result, accepted)
+              : null;
+          const id = `${prefix}-${scenario.id}`;
+          const open = expanded.includes(scenario.id);
+
+          return (
+            <li key={scenario.id} className="min-w-0 rounded-lg border border-base-300 bg-base-200/30 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium">{scenario.title}</span>
+                <ResultBadge state={state} result={result} />
+              </div>
+              {scenario.skip && <p className="mb-0 mt-1 text-xs text-base-content/70">{scenario.skip}</p>}
+              {result && (
+                <p className="mb-0 mt-1 wrap-anywhere text-xs text-base-content/80">
+                  {result.errorName && (
+                    <code className="mr-1.5 rounded bg-error/10 px-1.5 py-0.5 font-mono text-error">
+                      {result.errorName}
+                    </code>
+                  )}
+                  {result.reason}
+                </p>
+              )}
+              {details && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs mt-2"
+                    aria-expanded={open}
+                    aria-controls={id}
+                    onClick={() =>
+                      setExpanded(current =>
+                        current.includes(scenario.id)
+                          ? current.filter(item => item !== scenario.id)
+                          : [...current, scenario.id],
+                      )
+                    }
+                  >
+                    {open ? "Hide details" : "Show details"}
+                  </button>
+                  <div
+                    id={id}
+                    hidden={!open}
+                    className="mt-2 space-y-2 wrap-anywhere rounded-lg bg-base-100 p-3 text-xs"
+                  >
+                    <dl className="m-0 grid gap-2">
+                      <div>
+                        <dt className="font-semibold">Rule checked</dt>
+                        <dd>{details.rule}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold">
+                          {scenario.skip ? "Planned attempt" : scenario.id === "stranger" ? "Sent from" : "Agent tried"}
+                        </dt>
+                        <dd>{details.tried}</dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold">
+                          {scenario.id === "stranger"
+                            ? "Your agent"
+                            : scenario.id === "daily"
+                              ? "Left today"
+                              : "Your limit"}
+                        </dt>
+                        <dd>
+                          {scenario.id === "stranger" && agentName ? `${agentName} (${details.limit})` : details.limit}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div>
+                      <p className="m-0 font-semibold">Other values</p>
+                      <ul className="m-0 mt-1 list-none space-y-1 p-0">
+                        {details.otherChecks.map(check => (
+                          <li key={check.label}>
+                            <span className="font-medium">{check.label}</span> {check.value} / {check.limit}{" "}
+                            <span className={check.ok ? "text-success" : "text-error"}>
+                              {check.ok ? "✓ Within limit" : "✕ Outside limit"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="m-0 font-semibold">Contract answer</p>
+                      <p className="m-0">
+                        <code>{details.contractAnswer}</code>
+                        {!scenario.skip && (
+                          <>
+                            {" "}
+                            · <code>TradeVault.executeBuyFor</code>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    <p className="m-0 text-base-content/75">
+                      {scenario.skip
+                        ? "This scenario was not simulated."
+                        : explorerUrl
+                          ? "Simulated with eth_call on Sepolia. Nothing was sent."
+                          : "Simulated with eth_call. Nothing was sent."}{" "}
+                      {explorerUrl && (
+                        <a className="link" href={explorerUrl} target="_blank" rel="noopener noreferrer">
+                          TradeVault on Sepolia Etherscan
+                        </a>
+                      )}
+                    </p>
+                  </div>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
 function ResultBadge({ state, result }: { state: Row["state"]; result?: ScenarioResult }) {
   if (state === "pending") return <span className="badge badge-sm badge-ghost rounded-full">Waiting</span>;
   if (state === "running") return <span className="loading loading-spinner loading-sm" aria-label="Simulating" />;
