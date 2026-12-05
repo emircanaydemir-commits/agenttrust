@@ -6,48 +6,89 @@ import { useSepoliaEnsClient } from "~~/components/agenttrust/autonomous/useSepo
 import {
   type AgentProfile,
   type ReverseVerifiedIdentity,
+  normalizeEnsName,
   readAgentProfile,
-  resolveReverseVerifiedIdentity,
+  resolveAgentIdentityForDisplay,
 } from "~~/lib/ens/agent-identity";
 
-/** Reverse-resolves an agent address on Sepolia and forward-verifies the name. */
-export function useReverseAgentIdentity(agent: Address | undefined): {
+export const AGENT_ENS_CONFIG_URL = "/api/autonomous/agent-ens";
+
+/** Reads the optional server-configured `RUNNER_AGENT_ENS` name (never hardcoded). */
+export function useConfiguredAgentEns(): string | null {
+  const [ensName, setEnsName] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+
+    void fetch(AGENT_ENS_CONFIG_URL, { cache: "no-store", signal: controller.signal })
+      .then(res => (res.ok ? res.json() : null))
+      .then((body: unknown) => {
+        if (cancelled || !body || typeof body !== "object") return;
+        const raw = (body as Record<string, unknown>).ensName;
+        setEnsName(typeof raw === "string" ? normalizeEnsName(raw) : null);
+      })
+      .catch(() => {
+        // Ignore abort/network errors; UI continues cleanly without a configured ENS name.
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  return ensName;
+}
+
+/**
+ * Verifies an on-chain policy agent address against a candidate ENS name (user-typed or
+ * `RUNNER_AGENT_ENS`) via forward resolution on Sepolia. Falls back to reverse lookup only
+ * when no candidate name is provided.
+ */
+export function useVerifiedAgentIdentity(
+  agent: Address | undefined,
+  candidateEnsName?: string | null,
+): {
   identity: ReverseVerifiedIdentity | null;
   isLoading: boolean;
 } {
   const client = useSepoliaEnsClient();
+  const normalizedCandidate = candidateEnsName ? normalizeEnsName(candidateEnsName) : null;
+  const key = agent && agent !== zeroAddress ? `${agent.toLowerCase()}:${normalizedCandidate ?? ""}` : null;
+
   const [state, setState] = useState<{
-    agent: Address | undefined;
+    key: string | null;
     identity: ReverseVerifiedIdentity | null;
     isLoading: boolean;
-  }>({ agent: undefined, identity: null, isLoading: false });
+  }>({ key: null, identity: null, isLoading: false });
 
   useEffect(() => {
-    if (!agent || agent === zeroAddress) {
-      setState({ agent: undefined, identity: null, isLoading: false });
+    if (!key || !agent || agent === zeroAddress) {
+      setState({ key: null, identity: null, isLoading: false });
       return;
     }
 
     let cancelled = false;
     setState(prev => ({
-      agent,
-      identity: prev.agent === agent ? prev.identity : null,
+      key,
+      identity: prev.key === key ? prev.identity : null,
       isLoading: true,
     }));
 
-    void resolveReverseVerifiedIdentity(client, agent).then(result => {
+    void resolveAgentIdentityForDisplay(client, agent, normalizedCandidate).then(result => {
       if (!cancelled) {
-        setState({ agent, identity: result, isLoading: false });
+        setState({ key, identity: result, isLoading: false });
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [agent, client]);
+  }, [agent, client, key, normalizedCandidate]);
 
-  if (!agent || agent === zeroAddress || state.agent !== agent) {
-    return { identity: null, isLoading: Boolean(agent && agent !== zeroAddress) };
+  if (!key || state.key !== key) {
+    return { identity: null, isLoading: Boolean(key) };
   }
   return { identity: state.identity, isLoading: state.isLoading };
 }

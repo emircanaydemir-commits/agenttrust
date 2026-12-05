@@ -14,6 +14,7 @@ import {
 
 export type PolicyDraft = {
   budget: bigint;
+  agentEnsName?: string | null;
   policy: {
     agent: Address;
     validUntil: bigint;
@@ -149,6 +150,7 @@ export function PolicyForm({
       }
       onApprove({
         budget,
+        agentEnsName: resolved.ensName,
         policy: {
           // Always pass the resolved 0x address to TradeVault, never the ENS name string.
           agent: resolved.address,

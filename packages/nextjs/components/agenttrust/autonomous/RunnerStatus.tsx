@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { type Address, formatUnits, zeroAddress } from "viem";
 import { useAccount, useChainId } from "wagmi";
 import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
-import { useReverseAgentIdentity } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
+import {
+  useConfiguredAgentEns,
+  useVerifiedAgentIdentity,
+} from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { nowUnixSeconds } from "~~/lib/time";
@@ -83,7 +86,7 @@ export function formatDuration(seconds: number): string {
 const usdc = (v: bigint) => `${formatUnits(v, USDC_DECIMALS)} USDC`;
 
 /** @param user policy owner; defaults to the connected wallet. */
-export function RunnerStatus({ user }: { user?: Address }) {
+export function RunnerStatus({ user, candidateEnsName }: { user?: Address; candidateEnsName?: string | null }) {
   const { address } = useAccount();
   const chainId = useChainId() as AllowedChainIds;
   const owner = user ?? address;
@@ -116,7 +119,12 @@ export function RunnerStatus({ user }: { user?: Address }) {
       : undefined;
 
   const view = data ? deriveRunnerStatus(data[0] as PolicyTuple, data[1], data[2], now) : undefined;
-  const { identity: agentIdentity } = useReverseAgentIdentity(view && view.state !== "none" ? view.agent : undefined);
+  const configuredEnsName = useConfiguredAgentEns();
+  const ensCandidate = candidateEnsName ?? configuredEnsName;
+  const { identity: agentIdentity } = useVerifiedAgentIdentity(
+    view && view.state !== "none" ? view.agent : undefined,
+    ensCandidate,
+  );
 
   return (
     <section aria-label="Autonomous runner status" className="card border border-base-300 bg-base-100">

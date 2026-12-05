@@ -8,6 +8,7 @@ import {
   normalizeEnsName,
   parseAgentStatusRecord,
   readAgentProfile,
+  resolveAgentIdentityForDisplay,
   resolveAgentInput,
   resolveReverseVerifiedIdentity,
   sanitizeEndpointUrl,
@@ -231,5 +232,41 @@ describe("readAgentProfile & helpers", () => {
       parseAgentStatusRecord(JSON.stringify({ lastTx: SAMPLE_TX, at: -1, spentTodayUsdc6: "0", trades: 0 })),
     ).toBeNull();
     expect(shortAddress(AGENT_ADDR)).toBe("0x58aA…22D5");
+  });
+});
+
+describe("resolveAgentIdentityForDisplay", () => {
+  it("forward-verifies a candidate name without requiring a reverse record", async () => {
+    const client = {
+      getEnsAddress: vi.fn().mockResolvedValue(AGENT_ADDR),
+      getEnsName: vi.fn().mockResolvedValue(null),
+    };
+    expect(await resolveAgentIdentityForDisplay(client, AGENT_ADDR, "Agent.AgentTrust.eth")).toEqual({
+      name: "agent.agenttrust.eth",
+      status: "verified",
+      resolvedAddress: AGENT_ADDR,
+    });
+    expect(client.getEnsName).not.toHaveBeenCalled();
+  });
+
+  it("reports mismatch when candidate name resolves to a different address", async () => {
+    const client = {
+      getEnsAddress: vi.fn().mockResolvedValue(OTHER_ADDR),
+      getEnsName: vi.fn().mockResolvedValue(null),
+    };
+    expect(await resolveAgentIdentityForDisplay(client, AGENT_ADDR, "agent.agenttrust.eth")).toEqual({
+      name: "agent.agenttrust.eth",
+      status: "mismatch",
+      resolvedAddress: OTHER_ADDR,
+    });
+  });
+
+  it("falls back to reverse lookup only when no candidate name is provided, and returns null when none exists", async () => {
+    const noRev = {
+      getEnsAddress: vi.fn(),
+      getEnsName: vi.fn().mockResolvedValue(null),
+    };
+    expect(await resolveAgentIdentityForDisplay(noRev, AGENT_ADDR, null)).toBeNull();
+    expect(noRev.getEnsName).toHaveBeenCalledWith({ address: AGENT_ADDR });
   });
 });

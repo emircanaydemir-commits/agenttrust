@@ -189,6 +189,36 @@ export async function resolveReverseVerifiedIdentity(
   };
 }
 
+/**
+ * Resolves and forward-verifies the agent's ENS identity against `onchainAgent`.
+ * Prefers a known candidate name (typed by the user in PolicyForm or configured via
+ * `RUNNER_AGENT_ENS`) because agent wallets typically do not have a reverse record; falls back
+ * to reverse lookup (`getEnsName`) only when no candidate name is provided.
+ */
+export async function resolveAgentIdentityForDisplay(
+  client: Pick<EnsReadClient, "getEnsAddress"> & Partial<Pick<EnsReadClient, "getEnsName">>,
+  onchainAgent: Address,
+  candidateName?: string | null,
+): Promise<ReverseVerifiedIdentity | null> {
+  if (!isAddress(onchainAgent) || getAddress(onchainAgent) === zeroAddress) return null;
+
+  const normalizedCandidate = candidateName ? normalizeEnsName(candidateName) : null;
+  if (normalizedCandidate) {
+    const verification = await verifyAgentIdentity(client, normalizedCandidate, onchainAgent);
+    return {
+      name: normalizedCandidate,
+      status: verification.status,
+      resolvedAddress: verification.resolvedAddress,
+    };
+  }
+
+  if (!client.getEnsName) return null;
+  return resolveReverseVerifiedIdentity(
+    { getEnsAddress: client.getEnsAddress, getEnsName: client.getEnsName },
+    onchainAgent,
+  );
+}
+
 /** Validates an http(s) endpoint URL from ENSIP-26 text records (rejects javascript: or malformed URLs). */
 export function sanitizeEndpointUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;

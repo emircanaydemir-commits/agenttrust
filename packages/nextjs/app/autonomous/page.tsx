@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
@@ -10,9 +10,13 @@ import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIde
 import { AgentIdentityCard } from "~~/components/agenttrust/autonomous/AgentIdentityCard";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
-import { useReverseAgentIdentity } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
+import {
+  useConfiguredAgentEns,
+  useVerifiedAgentIdentity,
+} from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
+import { normalizeEnsName } from "~~/lib/ens/agent-identity";
 import { readPolicyAllowanceAtBlock } from "~~/lib/policy-allowance";
 import { contracts } from "~~/utils/scaffold-eth/contract";
 
@@ -37,6 +41,8 @@ export default function AutonomousPage() {
   const [feedback, setFeedback] = useState<{ context: string; text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [formEnsName, setFormEnsName] = useState<string | null>(null);
+  const [savedEnsName, setSavedEnsName] = useState<string | null>(null);
+  const configuredEnsName = useConfiguredAgentEns();
   const running = useRef(false);
 
   const {
@@ -54,8 +60,30 @@ export default function AutonomousPage() {
 
   const ready = Boolean(address && vault && client && policy);
   const configured = Boolean(policy && policy[0] !== zeroAddress);
-  const { identity: policyAgentIdentity } = useReverseAgentIdentity(configured && policy ? policy[0] : undefined);
-  const activeEnsName = policyAgentIdentity?.name ?? formEnsName;
+  const ensStorageKey =
+    configured && address && policy
+      ? `agenttrust:ens:${chainId}:${address.toLowerCase()}:${policy[0].toLowerCase()}`
+      : null;
+
+  useEffect(() => {
+    if (!ensStorageKey) {
+      setSavedEnsName(null);
+      return;
+    }
+    try {
+      const stored = window.localStorage.getItem(ensStorageKey);
+      setSavedEnsName(stored ? normalizeEnsName(stored) : null);
+    } catch {
+      setSavedEnsName(null);
+    }
+  }, [ensStorageKey]);
+
+  const candidateEnsName = formEnsName ?? savedEnsName ?? configuredEnsName;
+  const { identity: policyAgentIdentity } = useVerifiedAgentIdentity(
+    configured && policy ? policy[0] : undefined,
+    candidateEnsName,
+  );
+  const activeEnsName = policyAgentIdentity?.name ?? candidateEnsName;
   const activeVerificationStatus = policyAgentIdentity ? policyAgentIdentity.status : null;
   const approval = approved?.context === context ? approved : null;
   const message = feedback?.context === context ? feedback : null;
@@ -170,6 +198,15 @@ export default function AutonomousPage() {
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") throw new Error("The policy transaction reverted.");
+      if (savedDraft.agentEnsName) {
+        const key = `agenttrust:ens:${chainId}:${address.toLowerCase()}:${savedDraft.policy.agent.toLowerCase()}`;
+        try {
+          window.localStorage.setItem(key, savedDraft.agentEnsName);
+        } catch {
+          // Ignore storage quota / privacy mode errors.
+        }
+        setSavedEnsName(savedDraft.agentEnsName);
+      }
       setApproved(null);
       await refetch();
       setFeedback({ context, text: "Agent policy confirmed onchain.", error: false });
@@ -189,6 +226,14 @@ export default function AutonomousPage() {
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
       if (receipt.status !== "success") throw new Error("The revoke transaction reverted.");
+      if (ensStorageKey) {
+        try {
+          window.localStorage.removeItem(ensStorageKey);
+        } catch {
+          // Ignore storage errors.
+        }
+      }
+      setSavedEnsName(null);
       setApproved(null);
       await refetch();
       setFeedback({ context, text: "Agent policy revoked onchain.", error: false });
@@ -241,7 +286,7 @@ export default function AutonomousPage() {
           )}
         </section>
       )}
-      <RunnerStatus />
+      <RunnerStatus candidateEnsName={candidateEnsName} />
       <AgentIdentityCard ensName={activeEnsName} verificationStatus={activeVerificationStatus} />
       <p className="m-0 text-sm" role="note">
         Manual USDC approvals share this allowance and can change the autonomous budget.
