@@ -9,9 +9,11 @@ limits onchain and routes the swap through SwapRouter02.
 
 Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no real funds.
 
-**Live demo:** <https://agenttrust-psi.vercel.app> (Ethereum Sepolia). Manual analysis, the policy page and
-History work there with a Sepolia test wallet. On the policy page, a browser agent can run rounds without
-a terminal. Its results appear in Browser agent activity.
+**Live demo:** <https://agenttrust-psi.vercel.app> (Ethereum Sepolia). The site opens with an animated
+landing page that introduces the agents and the trade flow. Manual trade analysis and signing are at
+`/manual`, agent policies and the browser agent are at `/autonomous`, and confirmed TradeVault buys
+for your wallet are at `/history`. Yılmaz Doğan used OpenAI ImageGen to create the
+initial visual concepts for the landing page.
 
 > **Built on Scaffold-ETH 2.** This repo was started from the public
 > [Scaffold-ETH 2](https://github.com/scaffold-eth/scaffold-eth-2) boilerplate (Foundry flavor).
