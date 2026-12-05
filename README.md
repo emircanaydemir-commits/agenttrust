@@ -9,6 +9,10 @@ limits onchain and routes the swap through SwapRouter02.
 
 Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no real funds.
 
+**Live demo:** <https://agenttrust-psi.vercel.app> (Ethereum Sepolia). Manual analysis, the policy page and
+History work there with a Sepolia test wallet. The autonomous runner runs on our own machine, never on the
+host, so the Activity log on the live site is empty.
+
 > **Built on Scaffold-ETH 2.** This repo was started from the public
 > [Scaffold-ETH 2](https://github.com/scaffold-eth/scaffold-eth-2) boilerplate (Foundry flavor).
 > The first commit is the unmodified template; everything after it is our work.
@@ -47,6 +51,9 @@ network and Uniswap settings, configure these runner variables:
 - `RUNNER_AMOUNT_USDC6` — runner-side per-trade amount cap in raw six-decimal USDC units.
 - `MAX_TRADES_PER_RUN` — maximum trades before the runner exits.
 - `POLL_INTERVAL_S`, `COOLDOWN_S` — polling interval and cooldown in seconds.
+- `RUNNER_AGENT_ENS` — optional Sepolia ENS name of the agent wallet. When set, the runner stops unless the
+  name resolves to the signing wallet. After a confirmed trade it attempts to publish a status record, when
+  the name's owner has delegated that record to the agent.
 
 ```bash
 yarn runner
@@ -163,7 +170,44 @@ Where the Uniswap integration lives (links pinned to a commit):
 
 ## ENS agent identity
 
-Instead of asking users to trust a raw `0x…` agent address, AgentTrust uses **ENSv2 on Ethereum Sepolia** ([Sepolia ENS App](https://sepolia.app.ens.domains)) to give the autonomous agent a human-readable, verifiable on-chain identity. Users can enter an ENS name in [`PolicyForm.tsx`](packages/nextjs/components/agenttrust/autonomous/PolicyForm.tsx) (resolved to an address before signing `setAgentPolicy`), verify the active policy agent via forward + reverse resolution in [`RunnerStatus.tsx`](packages/nextjs/components/agenttrust/autonomous/RunnerStatus.tsx) and [`agent-identity.ts`](packages/nextjs/lib/ens/agent-identity.ts), and inspect ENSIP-26 profile records (`agent-context`, `agent-endpoint[web]`) in [`AgentIdentityCard.tsx`](packages/nextjs/components/agenttrust/autonomous/AgentIdentityCard.tsx). Before trading, [`autonomous-runner.ts`](packages/nextjs/scripts/autonomous-runner.ts) checks `RUNNER_AGENT_ENS` via [`runner-ens.ts`](packages/nextjs/lib/autonomous/runner-ens.ts) and stops if the name does not match the signing wallet; after a confirmed swap, [`status-publisher.ts`](packages/nextjs/lib/ens/status-publisher.ts) writes the trade summary to the delegated `agenttrust.status` record via ENSv2 `PermissionedResolver.setText`, which the UI cross-checks against on-chain `TradeVault.SwapExecuted` logs. No ENS name is hardcoded in code (`RUNNER_AGENT_ENS` or user input supplies it at runtime). Sepolia ENSv2 demo agent name: [`agent.agenttrust-demo.eth`](https://sepolia.app.ens.domains/agent.agenttrust-demo.eth) ([ENS Explorer](https://sepolia.explorer.ens.domains/agent.agenttrust-demo.eth), under [`agenttrust-demo.eth`](https://sepolia.app.ens.domains/agenttrust-demo.eth)).
+Users should not have to trust a raw `0x…` agent address. The autonomous agent has an **ENSv2 name on
+Ethereum Sepolia**: [`agent.agenttrust-demo.eth`](https://sepolia.app.ens.domains/agent.agenttrust-demo.eth)
+([ENS Explorer](https://sepolia.explorer.ens.domains/agent.agenttrust-demo.eth)), a subname of
+[`agenttrust-demo.eth`](https://sepolia.app.ens.domains/agenttrust-demo.eth). It resolves to the
+[agent wallet](https://sepolia.etherscan.io/address/0x58aAb78686218ab0Df43DC5D9F6eF9428d2822D5).
+No ENS name is hardcoded: it comes from `RUNNER_AGENT_ENS` or from what the user types.
+
+What the name is used for:
+
+- **Setting a policy.** The user can type an ENS name instead of an address in
+  [`PolicyForm.tsx`](packages/nextjs/components/agenttrust/autonomous/PolicyForm.tsx). It is resolved to an
+  address before the user signs `setAgentPolicy`.
+- **Checking the agent.** [`RunnerStatus.tsx`](packages/nextjs/components/agenttrust/autonomous/RunnerStatus.tsx)
+  and [`agent-identity.ts`](packages/nextjs/lib/ens/agent-identity.ts) verify the active policy agent. When a name is known
+  (typed by the user or set in `RUNNER_AGENT_ENS`), it is resolved forward and compared with the on-chain
+  agent address. Reverse lookup is used only when no name is given.
+- **Agent profile.** [`AgentIdentityCard.tsx`](packages/nextjs/components/agenttrust/autonomous/AgentIdentityCard.tsx)
+  shows the ENSIP-26 text records. On the demo name, `agent-context` describes the agent and
+  `agent-endpoint[web]` points to <https://agenttrust-psi.vercel.app/autonomous>.
+- **Runner check.** When it starts, [`autonomous-runner.ts`](packages/nextjs/scripts/autonomous-runner.ts)
+  checks the name with [`runner-ens.ts`](packages/nextjs/lib/autonomous/runner-ens.ts) and stops if it does
+  not resolve to the signing wallet.
+- **Trade status.** After a confirmed swap, [`status-publisher.ts`](packages/nextjs/lib/ens/status-publisher.ts)
+  attempts to write a trade summary to the `agenttrust.status` text record with ENSv2
+  `PermissionedResolver.setText`. It tries only when the agent holds the delegated role, and a failed write
+  does not change the trade result. The interface cross-checks the record against the on-chain
+  `TradeVault.SwapExecuted` logs.
+
+The agent may write only that one record. The name's owner delegated the `agenttrust.status` key to the agent
+wallet with `grantSetterRoles`
+([grant tx](https://sepolia.etherscan.io/tx/0x0362e61665140c84d950b3e7a9be015b6df53e9ab52d5c6c3d5c062114e3e316),
+block 12276707); the agent has no root role on the resolver.
+[`ens-grant-status-role.ts`](packages/nextjs/scripts/ens-grant-status-role.ts) prepares and simulates that
+grant without sending anything.
+
+Status on Dec 5: the name, both profile records and the grant are on Sepolia. A local runner started with
+`RUNNER_AGENT_ENS` set passed the name check. `agenttrust.status` was empty when we last read it; we have not
+yet seen a status write end to end.
 
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan
