@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { type Address, formatUnits, zeroAddress } from "viem";
 import { useAccount, useChainId } from "wagmi";
 import { CheckIcon, ClipboardDocumentIcon, CpuChipIcon } from "@heroicons/react/24/outline";
-import { verificationBadgeInfo } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
+import {
+  resolveAgentBadgePresentation,
+  verificationBadgeInfo,
+} from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import {
   useConfiguredAgentEns,
   useVerifiedAgentIdentity,
@@ -131,12 +134,14 @@ export function RunnerStatus({
   candidateEnsName,
   paused = false,
   browserAgentRunning = false,
+  browserAgentAddress = null,
   approvedAllowanceUsdc6 = null,
 }: {
   user?: Address;
   candidateEnsName?: string | null;
   paused?: boolean;
   browserAgentRunning?: boolean;
+  browserAgentAddress?: Address | null;
   approvedAllowanceUsdc6?: bigint | null;
 }) {
   const { address } = useAccount();
@@ -183,7 +188,10 @@ export function RunnerStatus({
   const badgeState: PolicyBadgeState | null = view ? (view.state === "active" && paused ? "paused" : view.state) : null;
   const statusBadge = badgeState ? policyStatusBadge(badgeState) : null;
   const runningBadge = browserAgentRunningBadge(browserAgentRunning);
-  const ensBadge = agentIdentity ? verificationBadgeInfo(agentIdentity.status) : null;
+  const agentDisplay =
+    view && view.state !== "none"
+      ? resolveAgentBadgePresentation({ agent: view.agent, identity: agentIdentity, browserAgentAddress })
+      : null;
 
   async function copyAgent(addr: Address) {
     try {
@@ -284,23 +292,29 @@ export function RunnerStatus({
                 </button>
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-                {agentIdentity && ensBadge ? (
+                {agentDisplay?.kind === "browser-agent" ? (
+                  <span className="badge badge-sm badge-ghost rounded-full">{agentDisplay.label}</span>
+                ) : agentDisplay?.kind === "ens" ? (
                   <>
                     <a
-                      href={sepoliaEnsAppUrl(agentIdentity.name)}
+                      href={sepoliaEnsAppUrl(agentDisplay.name)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="link font-medium"
                     >
-                      {agentIdentity.name}
+                      {agentDisplay.name}
                     </a>
-                    <span className={`badge badge-xs rounded-full ${ensBadge.className}`}>{ensBadge.label}</span>
+                    <span
+                      className={`badge badge-xs rounded-full ${verificationBadgeInfo(agentDisplay.status).className}`}
+                    >
+                      {verificationBadgeInfo(agentDisplay.status).label}
+                    </span>
                   </>
                 ) : (
                   <code className="font-mono text-sm font-medium">{shortAddress(view.agent)}</code>
                 )}
               </div>
-              {agentIdentity && (
+              {(agentDisplay?.kind === "ens" || agentDisplay?.kind === "browser-agent") && (
                 <div className="mt-0.5 font-mono text-xs text-base-content/60">{shortAddress(view.agent)}</div>
               )}
             </div>

@@ -4,9 +4,12 @@ import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { type Address } from "viem";
 import { AdjustmentsHorizontalIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
 import {
+  POLICY_FIELD_PLACEHOLDERS,
   type PolicyFieldName,
   type PolicyFormValues,
+  approveButtonHint,
   defaultPolicyFormValues,
+  policyFormLockNotice,
   validatePolicyFields,
 } from "~~/components/agenttrust/autonomous/policy-validation";
 import { useSepoliaEnsClient } from "~~/components/agenttrust/autonomous/useSepoliaEnsClient";
@@ -46,7 +49,7 @@ const orderedFields: readonly PolicyFieldSpec[] = [
     name: "budget",
     label: "Total USDC allowance",
     help: "The most USDC the vault may ever take from your wallet for this policy.",
-    placeholder: "100",
+    placeholder: POLICY_FIELD_PLACEHOLDERS.budget,
     type: "text",
     unit: "USDC",
     unitPadClass: "pr-16",
@@ -55,7 +58,7 @@ const orderedFields: readonly PolicyFieldSpec[] = [
     name: "maxTrade",
     label: "Per-trade limit",
     help: "The most USDC the agent may spend in one trade.",
-    placeholder: "10",
+    placeholder: POLICY_FIELD_PLACEHOLDERS.maxTrade,
     type: "text",
     unit: "USDC",
     unitPadClass: "pr-16",
@@ -64,7 +67,7 @@ const orderedFields: readonly PolicyFieldSpec[] = [
     name: "daily",
     label: "Daily limit",
     help: "The most USDC the agent may spend in one day.",
-    placeholder: "25",
+    placeholder: POLICY_FIELD_PLACEHOLDERS.daily,
     type: "text",
     unit: "USDC",
     unitPadClass: "pr-16",
@@ -73,7 +76,7 @@ const orderedFields: readonly PolicyFieldSpec[] = [
     name: "price",
     label: "Maximum price",
     help: "The agent never buys ETH above this price.",
-    placeholder: "50000",
+    placeholder: POLICY_FIELD_PLACEHOLDERS.price,
     type: "text",
     unit: "USDC/ETH",
     unitPadClass: "pr-24",
@@ -82,7 +85,7 @@ const orderedFields: readonly PolicyFieldSpec[] = [
     name: "slippage",
     label: "Maximum slippage",
     help: "How far the final price may move while a trade is processed.",
-    placeholder: "0.5",
+    placeholder: POLICY_FIELD_PLACEHOLDERS.slippage,
     type: "text",
     unit: "%",
     unitPadClass: "pr-10",
@@ -104,6 +107,7 @@ type LiveResolution =
 export function PolicyForm({
   busy,
   disabled,
+  policyActive = false,
   canSet,
   statusMessage,
   onApprove,
@@ -114,6 +118,7 @@ export function PolicyForm({
 }: {
   busy: boolean;
   disabled: boolean;
+  policyActive?: boolean;
   canSet: boolean;
   statusMessage?: { text: string; error: boolean } | null;
   onApprove: (draft: PolicyDraft) => void;
@@ -250,6 +255,15 @@ export function PolicyForm({
 
   const invalidSet = new Set<PolicyFieldName>(invalidFields);
   const inlineMessage = formError ? { text: formError, error: true } : (statusMessage ?? null);
+  const lockNotice = policyFormLockNotice(policyActive);
+  const approveHint = approveButtonHint({
+    policyActive,
+    canSet,
+    busy: busy || submitting,
+    resolvingEns: liveResolution.state === "resolving",
+    ensError: liveResolution.state === "error" ? liveResolution.message : null,
+    values,
+  });
   const agentHelp = "Address or Sepolia ENS name of the wallet allowed to submit trades.";
 
   return (
@@ -258,6 +272,17 @@ export function PolicyForm({
       aria-label="Define your policy"
       className="card border border-base-300 bg-base-100 shadow-sm"
     >
+      {lockNotice && (
+        <div
+          role="status"
+          className="alert alert-info m-5 mb-0 flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm sm:m-6 sm:mb-0"
+        >
+          <span>{lockNotice}</span>
+          <a href="#revoke-agent-policy" className="link font-semibold">
+            Go to Revoke
+          </a>
+        </div>
+      )}
       <fieldset disabled={disabled || busy || submitting} className="card-body gap-5 p-5 sm:p-6">
         <div className="flex items-start gap-3 border-b border-base-300 pb-4">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -288,7 +313,7 @@ export function PolicyForm({
                 type="text"
                 value={values.agent}
                 onChange={e => updateField("agent", e.target.value)}
-                placeholder="0x… or agent.xxx.eth"
+                placeholder={POLICY_FIELD_PLACEHOLDERS.agent}
                 maxLength={255}
                 autoComplete="off"
                 spellCheck={false}
@@ -377,7 +402,7 @@ export function PolicyForm({
               <button
                 className={`btn flex-1 sm:min-w-44 sm:flex-none ${canSet ? "btn-outline" : "btn-primary"}`}
                 type="submit"
-                disabled={canSet || liveResolution.state === "resolving"}
+                disabled={canSet || Boolean(approveHint)}
               >
                 1. Approve USDC
               </button>
@@ -391,6 +416,11 @@ export function PolicyForm({
               </button>
             </div>
           </div>
+          {approveHint && (
+            <p role="status" className="m-0 text-right text-xs font-medium text-base-content/75">
+              {approveHint}
+            </p>
+          )}
           <p className="m-0 text-right text-xs text-base-content/60">
             Step 1 approves your USDC budget; Step 2 signs the on-chain agent policy (two separate transactions).
           </p>

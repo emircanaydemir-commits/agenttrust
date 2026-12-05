@@ -152,3 +152,19 @@ describe("resolveActivityAgentRows (authoritative e.votes)", () => {
     expect(resolveActivityAgentRows(null, parsed.agentLines)).toEqual([]);
   });
 });
+
+describe("browser agent rounds reuse activity badges and votes (T52 finding 5)", () => {
+  it("renders a single NO_TRADE badge and all three entry.votes pills for a browser agent NO_TRADE round", () => {
+    const entry = {
+      decision: "NO_TRADE" as const,
+      status: "NO_TRADE" as const,
+      votes: { market: "NO" as const, risk: "NO" as const, cost: "YES" as const },
+    };
+    expect(activityStatusBadges(entry)).toEqual([{ label: "NO_TRADE", tone: "NO_TRADE" }]);
+    expect(resolveActivityAgentRows(entry.votes, [])).toEqual([
+      { agent: "Market", vote: "NO", reason: "" },
+      { agent: "Risk", vote: "NO", reason: "" },
+      { agent: "Cost", vote: "YES", reason: "" },
+    ]);
+  });
+});

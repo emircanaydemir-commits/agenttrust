@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  POLICY_FIELD_PLACEHOLDERS,
   POLICY_FORM_DEFAULTS,
+  approveButtonHint,
   defaultPolicyFormValues,
+  policyFormLockNotice,
   validatePolicyFields,
 } from "~~/components/agenttrust/autonomous/policy-validation";
 
@@ -96,5 +99,51 @@ describe("defaultPolicyFormValues (T52 Reset defaults)", () => {
     const defaults = defaultPolicyFormValues();
     const res = validatePolicyFields({ ...defaults, validUntil: FUTURE_ISO }, NOW);
     expect(res.ok).toBe(true);
+  });
+});
+
+describe("T52 UX findings 1–3: lock notice, example placeholders, and disabled button hint", () => {
+  it("explains why the form is locked when a policy is active (finding 1)", () => {
+    expect(policyFormLockNotice(false)).toBeNull();
+    expect(policyFormLockNotice(true)).toBe("An agent policy is active. Revoke it below to set a new one.");
+  });
+
+  it("prefixes every placeholder with 'e.g.' so examples never look like filled values (finding 2)", () => {
+    for (const placeholder of Object.values(POLICY_FIELD_PLACEHOLDERS)) {
+      expect(placeholder.startsWith("e.g. ")).toBe(true);
+    }
+  });
+
+  it("explains why '1. Approve USDC' is disabled or which fields are missing (finding 3)", () => {
+    const empty = { agent: "", budget: "", maxTrade: "", daily: "", price: "", slippage: "", validUntil: "" };
+    expect(
+      approveButtonHint({ policyActive: false, canSet: false, busy: false, resolvingEns: false, values: empty }),
+    ).toBe("Fill in all fields to continue.");
+
+    const partial = { ...defaultPolicyFormValues(), agent: "", validUntil: "" };
+    expect(
+      approveButtonHint({ policyActive: false, canSet: false, busy: false, resolvingEns: false, values: partial }),
+    ).toBe("Missing: Agent address or ENS name, Expires.");
+
+    const complete = { ...defaultPolicyFormValues(), agent: "agent.agenttrust-demo.eth", validUntil: FUTURE_ISO };
+    expect(
+      approveButtonHint({ policyActive: false, canSet: false, busy: false, resolvingEns: false, values: complete }),
+    ).toBeNull();
+    expect(
+      approveButtonHint({ policyActive: true, canSet: false, busy: false, resolvingEns: false, values: complete }),
+    ).toBe("An agent policy is active. Revoke it below to set a new one.");
+    expect(
+      approveButtonHint({ policyActive: false, canSet: false, busy: false, resolvingEns: true, values: complete }),
+    ).toBe("Resolving ENS name on Sepolia…");
+    expect(
+      approveButtonHint({
+        policyActive: false,
+        canSet: false,
+        busy: false,
+        resolvingEns: false,
+        ensError: "This name does not point to an address on Sepolia.",
+        values: complete,
+      }),
+    ).toBe("This name does not point to an address on Sepolia.");
   });
 });

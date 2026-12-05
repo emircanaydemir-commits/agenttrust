@@ -12,26 +12,70 @@ export function verificationBadgeInfo(status: AgentIdentityStatus): {
     : { label: "Name mismatch", className: "badge-warning" };
 }
 
+export type AgentBadgePresentation =
+  | { kind: "browser-agent"; label: "Browser agent · no ENS name" }
+  | { kind: "ens"; name: string; status: AgentIdentityStatus }
+  | { kind: "address-only" };
+
+/**
+ * Presentation-only rule (T52 #4): when the policy agent is this browser's local agent and the
+ * configured demo ENS name does not resolve to it, show a neutral "Browser agent · no ENS name"
+ * label instead of displaying the demo ENS name with a yellow "Name mismatch" badge.
+ * For any other non-matching address, keep the existing "Name mismatch" warning unchanged.
+ */
+export function resolveAgentBadgePresentation(input: {
+  agent: Address;
+  identity: ReverseVerifiedIdentity | null;
+  browserAgentAddress?: Address | null;
+}): AgentBadgePresentation {
+  const isBrowserAgent =
+    Boolean(input.browserAgentAddress) && input.agent.toLowerCase() === input.browserAgentAddress!.toLowerCase();
+
+  if (isBrowserAgent && (!input.identity || input.identity.status === "mismatch")) {
+    return { kind: "browser-agent", label: "Browser agent · no ENS name" };
+  }
+  if (input.identity) {
+    return { kind: "ens", name: input.identity.name, status: input.identity.status };
+  }
+  return { kind: "address-only" };
+}
+
 /**
  * Displays an on-chain agent address alongside its reverse-resolved Sepolia ENS name and
- * forward-verification badge when a reverse record exists. Shows only the address when no name exists.
+ * forward-verification badge when a reverse record exists. Shows a neutral browser-agent label
+ * when the policy points to this browser's local agent, or only the address when no name exists.
  */
-export function AgentIdentityBadge({ agent, identity }: { agent: Address; identity: ReverseVerifiedIdentity | null }) {
-  const badge = identity ? verificationBadgeInfo(identity.status) : null;
+export function AgentIdentityBadge({
+  agent,
+  identity,
+  browserAgentAddress,
+}: {
+  agent: Address;
+  identity: ReverseVerifiedIdentity | null;
+  browserAgentAddress?: Address | null;
+}) {
+  const display = resolveAgentBadgePresentation({ agent, identity, browserAgentAddress });
 
   return (
     <div className="flex flex-col gap-1">
-      {identity && badge && (
+      {display.kind === "browser-agent" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="badge badge-sm badge-ghost rounded-full">{display.label}</span>
+        </div>
+      )}
+      {display.kind === "ens" && (
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href={sepoliaEnsAppUrl(identity.name)}
+            href={sepoliaEnsAppUrl(display.name)}
             target="_blank"
             rel="noopener noreferrer"
             className="link font-medium"
           >
-            {identity.name}
+            {display.name}
           </a>
-          <span className={`badge badge-sm ${badge.className}`}>{badge.label}</span>
+          <span className={`badge badge-sm rounded-full ${verificationBadgeInfo(display.status).className}`}>
+            {verificationBadgeInfo(display.status).label}
+          </span>
         </div>
       )}
       <span className="break-all font-mono text-xs">{agent}</span>

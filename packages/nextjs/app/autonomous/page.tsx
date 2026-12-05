@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
+import { type Address, erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { getAccount } from "wagmi/actions";
@@ -46,6 +46,8 @@ export default function AutonomousPage() {
   const [busy, setBusy] = useState(false);
   const [formEnsName, setFormEnsName] = useState<string | null>(null);
   const [savedEnsName, setSavedEnsName] = useState<string | null>(null);
+  const [browserAgentAddress, setBrowserAgentAddress] = useState<Address | null>(null);
+  const [browserAgentRunning, setBrowserAgentRunning] = useState(false);
   const configuredEnsName = useConfiguredAgentEns();
   const running = useRef(false);
 
@@ -311,6 +313,7 @@ export default function AutonomousPage() {
             <PolicyForm
               busy={busy}
               disabled={!ready || configured}
+              policyActive={configured}
               canSet={Boolean(approval)}
               statusMessage={message}
               onApprove={approve}
@@ -344,7 +347,11 @@ export default function AutonomousPage() {
                     <div className="rounded-lg border border-base-300 bg-base-200/30 p-3 sm:col-span-2">
                       <dt className="text-xs text-base-content/70">Agent</dt>
                       <dd className="m-0 mt-1">
-                        <AgentIdentityBadge agent={policy[0]} identity={policyAgentIdentity} />
+                        <AgentIdentityBadge
+                          agent={policy[0]}
+                          identity={policyAgentIdentity}
+                          browserAgentAddress={browserAgentAddress}
+                        />
                       </dd>
                     </div>
                     <div className="rounded-lg border border-base-300 bg-base-200/30 p-3">
@@ -383,7 +390,12 @@ export default function AutonomousPage() {
 
           {/* Right narrow column: Runner status + Test my guardrails */}
           <div className="flex flex-col gap-5 lg:col-span-5">
-            <RunnerStatus candidateEnsName={candidateEnsName} approvedAllowanceUsdc6={approval?.draft.budget ?? null} />
+            <RunnerStatus
+              candidateEnsName={candidateEnsName}
+              browserAgentRunning={browserAgentRunning}
+              browserAgentAddress={browserAgentAddress}
+              approvedAllowanceUsdc6={approval?.draft.budget ?? null}
+            />
             <GuardrailTest />
           </div>
         </div>
@@ -397,10 +409,18 @@ export default function AutonomousPage() {
           agentAddress={configured && policy ? policy[0] : null}
           userAddress={address}
         />
-        <BrowserAgentCard vault={vault} />
+        <BrowserAgentCard
+          vault={vault}
+          onRunningChange={setBrowserAgentRunning}
+          onAgentChange={setBrowserAgentAddress}
+        />
         <ActivityLog chainId={chainId} />
         {address && configured && (
-          <section aria-label="Revoke agent policy" className="card border border-base-300 bg-base-100 shadow-sm">
+          <section
+            id="revoke-agent-policy"
+            aria-label="Revoke agent policy"
+            className="card border border-base-300 bg-base-100 shadow-sm"
+          >
             <div className="card-body gap-2 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

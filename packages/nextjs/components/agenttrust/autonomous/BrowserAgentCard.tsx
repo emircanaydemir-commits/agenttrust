@@ -6,6 +6,18 @@ import { privateKeyToAccount } from "viem/accounts";
 import { useAccount, useBalance, useConfig, usePublicClient, useReadContract } from "wagmi";
 import { getAccount, sendTransaction, watchAccount } from "wagmi/actions";
 import {
+  ArrowPathIcon,
+  CheckCircleIcon,
+  ExclamationTriangleIcon,
+  MinusCircleIcon,
+  XCircleIcon,
+} from "@heroicons/react/24/outline";
+import {
+  type ActivityStatusBadge,
+  activityStatusBadges,
+  resolveActivityAgentRows,
+} from "~~/components/agenttrust/autonomous/activity-presentation";
+import {
   type BrowserAgentScope,
   browserAgentStorageKey,
   createBrowserAgent,
@@ -25,7 +37,7 @@ import {
   withdrawBrowserGas,
 } from "~~/lib/autonomous/browser-runner";
 import { initialRunnerState, runRound } from "~~/lib/autonomous/runner-core";
-import type { AutonomousLogEntry } from "~~/lib/autonomous/types";
+import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
 import { explorerTxUrl } from "~~/lib/explorer";
 import { nowUnixSeconds } from "~~/lib/time";
 import type { RiskProfile } from "~~/lib/types";
@@ -40,11 +52,27 @@ const statusLabel = {
   "policy expired": "Policy expired",
 };
 
-export function BrowserAgentCard({ vault }: { vault?: Address }) {
+export function BrowserAgentCard({
+  vault,
+  onRunningChange,
+  onAgentChange,
+}: {
+  vault?: Address;
+  onRunningChange?: (running: boolean) => void;
+  onAgentChange?: (agent: Address | null) => void;
+}) {
   const { address, chainId } = useAccount();
   const chain = browserAgentChain(chainId);
+
+  useEffect(() => {
+    if (!address || !chain) {
+      onRunningChange?.(false);
+      onAgentChange?.(null);
+    }
+  }, [address, chain, onAgentChange, onRunningChange]);
+
   return (
-    <section aria-label="Run the agent in this browser" className="card border border-base-300 bg-base-100">
+    <section aria-label="Run the agent in this browser" className="card border border-base-300 bg-base-100 shadow-sm">
       <div className="card-body gap-3 p-5">
         <h2 className="card-title">Run the agent in this browser</h2>
         <p className="m-0 text-sm">
@@ -58,6 +86,8 @@ export function BrowserAgentCard({ vault }: { vault?: Address }) {
             user={address as Hex}
             chain={chain}
             vault={vault}
+            onRunningChange={onRunningChange}
+            onAgentChange={onAgentChange}
           />
         ) : (
           <p className="m-0 text-sm">
@@ -73,10 +103,14 @@ function BrowserAgentControls({
   user,
   chain,
   vault,
+  onRunningChange,
+  onAgentChange,
 }: {
   user: Hex;
   chain: NonNullable<ReturnType<typeof browserAgentChain>>;
   vault?: Address;
+  onRunningChange?: (running: boolean) => void;
+  onAgentChange?: (agent: Address | null) => void;
 }) {
   const config = useConfig();
   const client = usePublicClient({ chainId: chain.id });
@@ -93,6 +127,15 @@ function BrowserAgentControls({
   const mounted = useRef(false);
   const busy = useRef(false);
   const agent = privateKey ? (privateKeyToAccount(privateKey).address as Hex) : undefined;
+
+  useEffect(() => {
+    onAgentChange?.(agent ?? null);
+  }, [agent, onAgentChange]);
+
+  useEffect(() => {
+    onRunningChange?.(running);
+    return () => onRunningChange?.(false);
+  }, [running, onRunningChange]);
 
   const balance = useBalance({
     address: agent,
@@ -386,40 +429,117 @@ function BrowserAgentControls({
   );
 }
 
+const browserVoteClasses = { YES: "badge-success", NO: "badge-error", ABSTAIN: "badge-warning" } as const;
+const browserStatusClasses: Record<AutonomousLogStatus, string> = {
+  CONFIRMED: "badge-success",
+  SUBMITTED: "badge-secondary",
+  NO_TRADE: "badge-ghost",
+  SIMULATION_FAILED: "badge-warning",
+  REVERTED: "badge-error",
+  ERROR: "badge-error",
+};
+const browserStatusIconStyles: Record<AutonomousLogStatus, string> = {
+  CONFIRMED: "bg-success/15 text-success",
+  SUBMITTED: "bg-primary/10 text-primary",
+  NO_TRADE: "bg-base-200 text-base-content/70",
+  SIMULATION_FAILED: "bg-warning/15 text-warning",
+  REVERTED: "bg-error/15 text-error",
+  ERROR: "bg-error/15 text-error",
+};
+
+function BrowserRoundIcon({ status }: { status: AutonomousLogStatus }) {
+  const cls = "h-4 w-4";
+  switch (status) {
+    case "CONFIRMED":
+      return <CheckCircleIcon className={cls} aria-hidden="true" />;
+    case "SUBMITTED":
+      return <ArrowPathIcon className={cls} aria-hidden="true" />;
+    case "SIMULATION_FAILED":
+      return <ExclamationTriangleIcon className={cls} aria-hidden="true" />;
+    case "REVERTED":
+    case "ERROR":
+      return <XCircleIcon className={cls} aria-hidden="true" />;
+    case "NO_TRADE":
+    default:
+      return <MinusCircleIcon className={cls} aria-hidden="true" />;
+  }
+}
+
+function browserBadgeClass(tone: ActivityStatusBadge["tone"]): string {
+  return tone === "outline" ? "badge-outline" : browserStatusClasses[tone];
+}
+
 function BrowserRounds({ rounds, chainId }: { rounds: AutonomousLogEntry[]; chainId: number }) {
   if (!rounds.length) return null;
   return (
     <div className="min-w-0">
-      <h3 className="font-semibold">Browser agent activity</h3>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+      <h3 className="m-0 mb-2.5 text-sm font-semibold">Browser agent activity</h3>
+      <ol className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
         {rounds.map((entry, index) => {
           const url = explorerTxUrl(chainId, entry.txHash);
+          const badges = activityStatusBadges(entry);
+          const agentRows = resolveActivityAgentRows(entry.votes, []);
           return (
-            <li key={`${entry.at}:${entry.status}:${index}`} className="break-words rounded border border-base-300 p-2">
-              <div className="flex flex-wrap gap-2">
-                <time dateTime={new Date(entry.at * 1_000).toISOString()}>
-                  {new Date(entry.at * 1_000).toLocaleString()}
-                </time>
-                <span className="font-semibold">{entry.status}</span>
-                {entry.decision && <span>{entry.decision}</span>}
+            <li
+              key={`${entry.at}:${entry.status}:${index}`}
+              className="flex items-start gap-3 rounded-xl border border-base-300 bg-base-100 p-4 text-sm"
+            >
+              <div
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${browserStatusIconStyles[entry.status]}`}
+              >
+                <BrowserRoundIcon status={entry.status} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="m-0 font-medium text-base-content">{entry.message}</p>
+                    <time
+                      dateTime={new Date(entry.at * 1_000).toISOString()}
+                      className="mt-0.5 block text-xs tabular-nums text-base-content/60"
+                    >
+                      {new Date(entry.at * 1_000).toLocaleString()}
+                    </time>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {badges.map(b => (
+                      <span key={b.label} className={`badge badge-sm rounded-full ${browserBadgeClass(b.tone)}`}>
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {agentRows.length > 0 ? (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Agent votes">
+                    {agentRows.map(row => (
+                      <span key={row.agent} className={`badge badge-sm rounded-full ${browserVoteClasses[row.vote]}`}>
+                        {row.agent} {row.vote}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-2.5">
+                    <span className="badge badge-sm badge-ghost rounded-full">No votes</span>
+                  </div>
+                )}
+
+                {entry.reasonCodes.length > 0 && (
+                  <p className="m-0 mt-2 font-mono text-xs text-base-content/60">
+                    Reasons: {entry.reasonCodes.join(", ")}
+                  </p>
+                )}
+
                 {url && (
-                  <a className="link" href={url} target="_blank" rel="noreferrer">
-                    Sepolia Etherscan
+                  <a className="link mt-2 inline-block text-xs" href={url} target="_blank" rel="noreferrer">
+                    View transaction on Sepolia Etherscan
                   </a>
                 )}
-              </div>
-              {entry.votes && (
-                <div>
-                  Market {entry.votes.market} · Risk {entry.votes.risk} · Cost {entry.votes.cost}
-                </div>
-              )}
-              <div>
-                {entry.message} {entry.reasonCodes?.join(", ")}
               </div>
             </li>
           );
         })}
-      </ul>
+      </ol>
     </div>
   );
 }

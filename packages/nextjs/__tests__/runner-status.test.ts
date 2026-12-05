@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolveAgentBadgePresentation } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import {
   type PolicyTuple,
   browserAgentRunningBadge,
@@ -78,5 +79,58 @@ describe("policyStatusBadge & browserAgentRunningBadge (T52)", () => {
       label: "Browser agent running",
       className: "badge-primary",
     });
+  });
+});
+
+describe("resolveAgentBadgePresentation (T52 finding 4: browser agent label)", () => {
+  const BROWSER_AGENT = "0x000000000000000000000000000000000000b071" as const;
+  const OTHER_AGENT = "0x0000000000000000000000000000000000000999" as const;
+  const mismatchIdentity = {
+    name: "agent.agenttrust-demo.eth",
+    resolvedAddress: AGENT,
+    status: "mismatch" as const,
+  };
+  const verifiedIdentity = {
+    name: "agent.agenttrust-demo.eth",
+    resolvedAddress: AGENT,
+    status: "verified" as const,
+  };
+
+  it("shows neutral 'Browser agent · no ENS name' instead of 'Name mismatch' for this browser's agent", () => {
+    expect(
+      resolveAgentBadgePresentation({
+        agent: BROWSER_AGENT,
+        identity: mismatchIdentity,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "browser-agent", label: "Browser agent · no ENS name" });
+
+    expect(
+      resolveAgentBadgePresentation({
+        agent: BROWSER_AGENT,
+        identity: null,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "browser-agent", label: "Browser agent · no ENS name" });
+  });
+
+  it("keeps 'Name mismatch' warning when the policy points to another non-browser address", () => {
+    expect(
+      resolveAgentBadgePresentation({
+        agent: OTHER_AGENT,
+        identity: mismatchIdentity,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "ens", name: "agent.agenttrust-demo.eth", status: "mismatch" });
+  });
+
+  it("keeps 'Verified' when the policy agent matches the verified ENS identity", () => {
+    expect(
+      resolveAgentBadgePresentation({
+        agent: AGENT,
+        identity: verifiedIdentity,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "ens", name: "agent.agenttrust-demo.eth", status: "verified" });
   });
 });
