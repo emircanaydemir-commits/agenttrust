@@ -1,0 +1,736 @@
+/* Landing page only. Colours come from the theme variables; nothing here is a fixed colour. */
+
+.root {
+  position: relative;
+  overflow-x: clip;
+
+  /* Blob colours and positions. Each section overrides them below. */
+  --blob-a: var(--color-primary);
+  --blob-b: var(--color-accent);
+  --blob-c: var(--color-info);
+  --ax: -10vw;
+  --ay: -8vh;
+  --bx: 62vw;
+  --by: 6vh;
+  --cx: 28vw;
+  --cy: 58vh;
+  --blob-strength: 26%;
+}
+
+[data-theme="dark"] .root {
+  --blob-strength: 22%;
+}
+
+.root[data-scene="story"] {
+  --blob-a: var(--color-accent);
+  --blob-b: var(--color-primary);
+  --blob-c: var(--color-success);
+  --ax: 55vw;
+  --ay: -6vh;
+  --bx: -12vw;
+  --by: 38vh;
+  --cx: 48vw;
+  --cy: 62vh;
+}
+.root[data-scene="story"][data-step="3"],
+.root[data-scene="story"][data-step="5"] {
+  --blob-a: var(--color-success);
+  --blob-b: var(--color-info);
+  --blob-c: var(--color-primary);
+  --ax: 8vw;
+  --ay: 44vh;
+  --bx: 58vw;
+  --by: -4vh;
+}
+.root[data-scene="story"][data-step="4"] {
+  --blob-a: var(--color-warning);
+  --blob-b: var(--color-error);
+  --blob-c: var(--color-primary);
+  --ax: 60vw;
+  --ay: 40vh;
+  --bx: 4vw;
+  --by: 2vh;
+}
+.root[data-scene="agents"] {
+  --blob-a: var(--color-info);
+  --blob-b: var(--color-success);
+  --blob-c: var(--color-accent);
+  --ax: 4vw;
+  --ay: 8vh;
+  --bx: 40vw;
+  --by: 48vh;
+  --cx: 72vw;
+  --cy: 4vh;
+}
+.root[data-scene="rule"] {
+  --blob-a: var(--color-success);
+  --blob-b: var(--color-primary);
+  --blob-c: var(--color-warning);
+  --ax: 50vw;
+  --ay: 30vh;
+  --bx: -8vw;
+  --by: 0vh;
+  --cx: 10vw;
+  --cy: 60vh;
+}
+.root[data-scene="guardrails"] {
+  --blob-a: var(--color-error);
+  --blob-b: var(--color-warning);
+  --blob-c: var(--color-success);
+  --ax: -6vw;
+  --ay: 30vh;
+  --bx: 60vw;
+  --by: 50vh;
+  --cx: 56vw;
+  --cy: -6vh;
+}
+.root[data-scene="modes"],
+.root[data-scene="close"] {
+  --blob-a: var(--color-primary);
+  --blob-b: var(--color-success);
+  --blob-c: var(--color-accent);
+  --ax: 30vw;
+  --ay: 10vh;
+  --bx: 66vw;
+  --by: 44vh;
+  --cx: -8vw;
+  --cy: 50vh;
+}
+
+/* ── Background ─────────────────────────────────────────────────────────── */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.blob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  transition:
+    translate 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 1.4s ease;
+  will-change: translate;
+}
+.blobA {
+  background-color: color-mix(in oklab, var(--blob-a) var(--blob-strength), transparent);
+  translate: var(--ax) var(--ay);
+  animation: drift 19s ease-in-out infinite alternate;
+}
+.blobB {
+  background-color: color-mix(in oklab, var(--blob-b) var(--blob-strength), transparent);
+  translate: var(--bx) var(--by);
+  animation: drift 23s ease-in-out -7s infinite alternate-reverse;
+}
+.blobC {
+  width: 34vmax;
+  height: 34vmax;
+  background-color: color-mix(in oklab, var(--blob-c) var(--blob-strength), transparent);
+  translate: var(--cx) var(--cy);
+  animation: drift 27s ease-in-out -13s infinite alternate;
+}
+
+/* A faint dot grid that fades toward the edges. */
+.grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in oklab, var(--color-base-content) 14%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 50% 30%, black 0%, transparent 72%);
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4vw, 5vh, 0) scale(1.12);
+  }
+}
+
+.content {
+  position: relative;
+}
+
+/* ── Reveal on scroll (only once JavaScript has marked the page ready) ───── */
+
+.root[data-ready] [data-reveal] {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.root[data-ready] [data-reveal][data-in] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+
+.heroText > * {
+  animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.heroText > *:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.heroText > *:nth-child(3) {
+  animation-delay: 0.16s;
+}
+.heroText > *:nth-child(4) {
+  animation-delay: 0.24s;
+}
+.heroText > *:nth-child(5) {
+  animation-delay: 0.32s;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gradientText {
+  background-image: linear-gradient(100deg, var(--color-primary), var(--color-accent), var(--color-primary));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sheen 7s linear infinite;
+}
+@keyframes sheen {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.glow {
+  position: relative;
+  overflow: hidden;
+}
+.glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--color-primary-content) 35%, transparent) 50%, transparent 70%);
+  translate: -120% 0;
+  animation: sweep 4.5s ease-in-out infinite;
+}
+@keyframes sweep {
+  0%,
+  60% {
+    translate: -120% 0;
+  }
+  100% {
+    translate: 120% 0;
+  }
+}
+
+/* The orbit: a shield in the middle, three agents travelling around it. */
+.orbit {
+  position: relative;
+  width: min(100%, 26rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  animation: rise 1s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+}
+.ring {
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in oklab, var(--color-primary) 45%, transparent);
+  animation: spin 60s linear infinite;
+}
+.ringInner {
+  inset: 26%;
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  animation-duration: 40s;
+  animation-direction: reverse;
+}
+.pulse {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  border: 2px solid color-mix(in oklab, var(--color-primary) 55%, transparent);
+  animation: pulse 3.6s ease-out infinite;
+}
+.pulse:nth-of-type(2) {
+  animation-delay: 1.2s;
+}
+.pulse:nth-of-type(3) {
+  animation-delay: 2.4s;
+}
+@keyframes pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+.core {
+  position: absolute;
+  inset: 34%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(140deg, var(--color-primary), var(--color-accent));
+  color: var(--color-primary-content);
+  box-shadow: 0 0 60px color-mix(in oklab, var(--color-primary) 45%, transparent);
+  animation: breathe 4s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.05);
+  }
+}
+.track {
+  position: absolute;
+  inset: 8%;
+  animation: spin 26s linear infinite;
+}
+.satellite {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4.75rem;
+  margin: -2.375rem 0 0 -2.375rem;
+  transform: rotate(var(--angle)) translateY(-11.2rem) rotate(calc(-1 * var(--angle)));
+}
+@media (max-width: 30rem) {
+  .satellite {
+    transform: rotate(var(--angle)) translateY(-8.4rem) rotate(calc(-1 * var(--angle)));
+  }
+}
+/* Counter-rotate so the labels stay upright while the track turns. */
+.satelliteBody {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.6rem 0.4rem;
+  border-radius: 1rem;
+  border: 1px solid var(--color-base-300);
+  background: color-mix(in oklab, var(--color-base-100) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  animation: spin 26s linear infinite reverse;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ── Glass cards ────────────────────────────────────────────────────────── */
+
+.glass {
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  background: color-mix(in oklab, var(--color-base-100) 82%, transparent);
+  backdrop-filter: blur(14px);
+  border-radius: 1.5rem;
+}
+.lift {
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+.lift:hover {
+  transform: translateY(-6px);
+  border-color: color-mix(in oklab, var(--color-primary) 55%, transparent);
+  box-shadow: 0 24px 50px color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+
+/* ── Scroll story ───────────────────────────────────────────────────────── */
+
+.rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1.1rem;
+  width: 2px;
+  background: var(--color-base-300);
+}
+.stepDot {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-base-300);
+  background: var(--color-base-100);
+  font-weight: 700;
+  font-size: 0.875rem;
+  transition:
+    background-color 0.4s ease,
+    border-color 0.4s ease,
+    color 0.4s ease,
+    box-shadow 0.4s ease;
+}
+.step {
+  transition: opacity 0.4s ease;
+}
+/* With JavaScript, steps other than the current one dim. */
+.root[data-ready] .step {
+  opacity: 0.45;
+}
+.root[data-ready][data-step="1"] .step[data-story-step="1"],
+.root[data-ready][data-step="2"] .step[data-story-step="2"],
+.root[data-ready][data-step="3"] .step[data-story-step="3"],
+.root[data-ready][data-step="4"] .step[data-story-step="4"],
+.root[data-ready][data-step="5"] .step[data-story-step="5"] {
+  opacity: 1;
+}
+.root[data-step="1"] .step[data-story-step="1"] .stepDot,
+.root[data-step="2"] .step[data-story-step="2"] .stepDot,
+.root[data-step="3"] .step[data-story-step="3"] .stepDot,
+.root[data-step="4"] .step[data-story-step="4"] .stepDot,
+.root[data-step="5"] .step[data-story-step="5"] .stepDot {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-primary) 22%, transparent);
+}
+
+.stage {
+  position: relative;
+  min-height: 25rem;
+}
+/* In the sticky panel, scenes are stacked and only the current one shows. */
+.stage > .scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.root[data-step="1"] .stage > .scene[data-scene-id="1"],
+.root[data-step="2"] .stage > .scene[data-scene-id="2"],
+.root[data-step="3"] .stage > .scene[data-scene-id="3"],
+.root[data-step="4"] .stage > .scene[data-scene-id="4"],
+.root[data-step="5"] .stage > .scene[data-scene-id="5"] {
+  opacity: 1;
+  transform: none;
+}
+.progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-base-300);
+  overflow: hidden;
+}
+.progressFill {
+  display: block;
+  height: 100%;
+  width: 20%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.root[data-step="2"] .progressFill {
+  width: 40%;
+}
+.root[data-step="3"] .progressFill {
+  width: 60%;
+}
+.root[data-step="4"] .progressFill {
+  width: 80%;
+}
+.root[data-step="5"] .progressFill {
+  width: 100%;
+}
+
+/* Scene pieces */
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+  animation: fieldIn 6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.5s);
+}
+.fieldBar {
+  height: 0.5rem;
+  width: 38%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  transform-origin: left;
+  animation: fill 6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.5s);
+}
+@keyframes fieldIn {
+  0%,
+  100% {
+    border-color: var(--color-base-300);
+  }
+  12% {
+    border-color: var(--color-primary);
+  }
+  30% {
+    border-color: var(--color-base-300);
+  }
+}
+@keyframes fill {
+  0% {
+    transform: scaleX(0.15);
+  }
+  18%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.voteRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+}
+.voteLamp {
+  margin-left: auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-base-300);
+  color: transparent;
+  animation: lamp 5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.9s);
+}
+@keyframes lamp {
+  0%,
+  12% {
+    background: var(--color-base-300);
+    color: transparent;
+    box-shadow: none;
+  }
+  24%,
+  82% {
+    background: var(--color-success);
+    color: var(--color-success-content);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-success) 25%, transparent);
+  }
+  100% {
+    background: var(--color-base-300);
+    color: transparent;
+    box-shadow: none;
+  }
+}
+.scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3rem;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--color-primary) 18%, transparent), transparent);
+  animation: scan 5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes scan {
+  0% {
+    transform: translateY(-3rem);
+  }
+  70%,
+  100% {
+    transform: translateY(22rem);
+  }
+}
+
+.wire {
+  flex: 1;
+  height: 2px;
+  background-image: linear-gradient(90deg, var(--color-primary) 50%, transparent 50%);
+  background-size: 12px 2px;
+  animation: flow 0.9s linear infinite;
+}
+@keyframes flow {
+  to {
+    background-position: 12px 0;
+  }
+}
+.verdict {
+  animation: verdict 6s ease-in-out infinite;
+}
+.verdictAlt {
+  animation: verdict 6s ease-in-out -3s infinite;
+}
+@keyframes verdict {
+  0%,
+  45% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  55%,
+  95% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+}
+
+.vault {
+  position: relative;
+  border-radius: 1.1rem;
+  border: 2px solid color-mix(in oklab, var(--color-primary) 55%, transparent);
+  background: var(--color-base-100);
+  animation: vaultHit 4s ease-in-out infinite;
+}
+@keyframes vaultHit {
+  0%,
+  44%,
+  62%,
+  100% {
+    border-color: color-mix(in oklab, var(--color-primary) 55%, transparent);
+    box-shadow: none;
+  }
+  50% {
+    border-color: var(--color-error);
+    box-shadow: 0 0 0 8px color-mix(in oklab, var(--color-error) 18%, transparent);
+  }
+}
+.attempt {
+  animation: attempt 4s ease-in-out infinite;
+}
+@keyframes attempt {
+  0% {
+    transform: translateX(-60%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  48% {
+    transform: translateX(0);
+  }
+  56% {
+    transform: translateX(-12%);
+  }
+  80% {
+    transform: translateX(-12%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-12%);
+    opacity: 0;
+  }
+}
+.blockedTag {
+  animation: blockedTag 4s ease-in-out infinite;
+}
+@keyframes blockedTag {
+  0%,
+  48% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  56%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.signature {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  animation: sign 5s ease-in-out infinite;
+}
+@keyframes sign {
+  0%,
+  15% {
+    stroke-dashoffset: 260;
+  }
+  60%,
+  90% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 260;
+  }
+}
+
+/* ── Guardrail ticker ───────────────────────────────────────────────────── */
+
+.ticker {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
+}
+.tickerTrack {
+  display: flex;
+  width: max-content;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  animation: ticker 38s linear infinite;
+}
+.ticker:hover .tickerTrack {
+  animation-play-state: paused;
+}
+@keyframes ticker {
+  to {
+    transform: translateX(calc(-50% - 0.5rem));
+  }
+}
+
+/* ── Reduced motion: keep everything visible, stop everything moving ─────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .root[data-ready] [data-reveal],
+  .root[data-ready] .step {
+    opacity: 1;
+    transform: none;
+  }
+  .voteLamp {
+    background: var(--color-success);
+    color: var(--color-success-content);
+  }
+  .signature {
+    stroke-dashoffset: 0;
+  }
+  .tickerTrack {
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .tickerTrack > [aria-hidden="true"] {
+    display: none;
+  }
+  .ticker {
+    mask-image: none;
+  }
+}

@@ -24,7 +24,7 @@ export function HistoryEmptyState({ kind }: { kind: HistoryEmptyKind }) {
             <RainbowKitCustomConnectButton />
           ) : (
             <>
-              <Link href="/" className="btn btn-sm btn-primary">
+              <Link href="/manual" className="btn btn-sm btn-primary">
                 Trade manually
               </Link>
               <Link href="/autonomous" className="btn btn-sm btn-outline">
