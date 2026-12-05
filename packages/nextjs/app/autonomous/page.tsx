@@ -9,6 +9,7 @@ import { ActivityLog } from "~~/components/agenttrust/autonomous/ActivityLog";
 import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { AgentIdentityCard } from "~~/components/agenttrust/autonomous/AgentIdentityCard";
 import { AutonomousEmptyState } from "~~/components/agenttrust/autonomous/AutonomousEmptyState";
+import { BrowserAgentCard } from "~~/components/agenttrust/autonomous/BrowserAgentCard";
 import { GuardrailTest } from "~~/components/agenttrust/autonomous/GuardrailTest";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
@@ -396,6 +397,7 @@ export default function AutonomousPage() {
           agentAddress={configured && policy ? policy[0] : null}
           userAddress={address}
         />
+        <BrowserAgentCard vault={vault} />
         <ActivityLog chainId={chainId} />
         {address && configured && (
           <section aria-label="Revoke agent policy" className="card border border-base-300 bg-base-100 shadow-sm">

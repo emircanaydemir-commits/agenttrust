@@ -10,8 +10,8 @@ limits onchain and routes the swap through SwapRouter02.
 Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no real funds.
 
 **Live demo:** <https://agenttrust-psi.vercel.app> (Ethereum Sepolia). Manual analysis, the policy page and
-History work there with a Sepolia test wallet. The autonomous runner runs on our own machine, never on the
-host, so the Activity log on the live site is empty.
+History work there with a Sepolia test wallet. On the policy page, a browser agent can run rounds without
+a terminal. Its results appear in Browser agent activity.
 
 > **Built on Scaffold-ETH 2.** This repo was started from the public
 > [Scaffold-ETH 2](https://github.com/scaffold-eth/scaffold-eth-2) boilerplate (Foundry flavor).
@@ -64,6 +64,13 @@ The first command polls until the trade cap is reached or you stop it. The secon
 which can submit a trade if the policy and agent votes allow it. The agent wallet holds test ETH for
 gas only. USDC comes from the user and WETH goes directly to them. TradeVault enforces the policy
 limits onchain.
+
+## Run the agent in your browser
+
+On /autonomous, connect a Sepolia test wallet, create a browser agent, and fund it with test ETH for gas.
+Authorize the agent address in the policy form, then start it and keep the tab open.
+Its signing key and activity stay in this browser. The app server provides analysis and TradeVault enforces the policy onchain.
+The browser card can return the remaining gas funds and delete the key.
 
 ## Architecture
 
