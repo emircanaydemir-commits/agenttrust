@@ -90,13 +90,13 @@ export const Header = () => {
             <HeaderMenuLinks />
           </ul>
         </details>
-        <Link href="/" className="hidden lg:flex items-center gap-2 ml-4 mr-6 shrink-0">
-          <div className="flex relative w-10 h-10">
-            <Image alt="SE2 logo" className="cursor-pointer" fill src="/logo.svg" />
+        <Link href="/" className="flex items-center gap-2 ml-1 mr-2 lg:ml-4 lg:mr-6 shrink-0">
+          <div className="flex relative w-8 h-8 sm:w-10 sm:h-10">
+            <Image alt="" className="cursor-pointer" fill src="/agenttrust.svg" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold leading-tight">Scaffold-ETH</span>
-            <span className="text-xs">Ethereum dev stack</span>
+            <span className="font-bold leading-tight">AgentTrust</span>
+            <span className="hidden sm:block text-xs">Trade with guardrails</span>
           </div>
         </Link>
         <ul className="hidden lg:flex lg:flex-nowrap h-full m-0 p-0 list-none">
