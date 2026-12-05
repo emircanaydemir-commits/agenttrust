@@ -5,7 +5,11 @@ import {
   parseAutonomousLog,
   shouldUseFixture,
 } from "~~/components/agenttrust/autonomous/ActivityLog";
-import { activityStatusBadges, formatActivityMessage } from "~~/components/agenttrust/autonomous/activity-presentation";
+import {
+  activityStatusBadges,
+  formatActivityMessage,
+  resolveActivityAgentRows,
+} from "~~/components/agenttrust/autonomous/activity-presentation";
 import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
 
 const HASH = `0x${"ab".repeat(32)}`;
@@ -112,5 +116,39 @@ describe("activityStatusBadges (B5 duplicate badge fix)", () => {
 
   it("shows only status when decision is null", () => {
     expect(activityStatusBadges({ decision: null, status: "ERROR" })).toEqual([{ label: "ERROR", tone: "ERROR" }]);
+  });
+});
+
+describe("resolveActivityAgentRows (authoritative e.votes)", () => {
+  it("keeps all three real votes when an LLM explanation only mentions one agent (partial)", () => {
+    const votes = { market: "NO", risk: "YES", cost: "ABSTAIN" } as const;
+    const parsed = formatActivityMessage("No trade.\nMarket: NO. 24h change +6.4% is outside [-5%, +5%].");
+    expect(resolveActivityAgentRows(votes, parsed.agentLines)).toEqual([
+      { agent: "Market", vote: "NO", reason: "24h change +6.4% is outside [-5%, +5%]." },
+      { agent: "Risk", vote: "YES", reason: "" },
+      { agent: "Cost", vote: "ABSTAIN", reason: "" },
+    ]);
+  });
+
+  it("keeps authoritative votes and drops contradicting prose when explanation conflicts with e.votes", () => {
+    const votes = { market: "NO", risk: "YES", cost: "NO" } as const;
+    const parsed = formatActivityMessage(
+      [
+        "No trade.",
+        "Market: YES. 24h change looks calm.",
+        "Risk: YES. Within daily cap.",
+        "Cost: YES. Slippage is fine.",
+      ].join("\n"),
+    );
+    expect(resolveActivityAgentRows(votes, parsed.agentLines)).toEqual([
+      { agent: "Market", vote: "NO", reason: "" },
+      { agent: "Risk", vote: "YES", reason: "Within daily cap." },
+      { agent: "Cost", vote: "NO", reason: "" },
+    ]);
+  });
+
+  it("never fabricates vote badges from prose when e.votes is null", () => {
+    const parsed = formatActivityMessage("Error.\nMarket: YES. Looks fine.");
+    expect(resolveActivityAgentRows(null, parsed.agentLines)).toEqual([]);
   });
 });

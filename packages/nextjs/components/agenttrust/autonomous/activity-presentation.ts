@@ -4,7 +4,8 @@ import type { Vote } from "~~/lib/types";
 /**
  * Pure presentation helpers for ActivityLog (B5).
  * Formats newline-separated explanation text into a scannable summary + per-agent rows and
- * avoids duplicate badges such as "NO_TRADE NO_TRADE". Does not alter any decision or data.
+ * avoids duplicate badges such as "NO_TRADE NO_TRADE". Structured `entry.votes` always stays
+ * authoritative for vote badges; parsed prose is only used for accompanying reason text.
  */
 
 export interface AgentSummaryLine {
@@ -27,7 +28,13 @@ export interface ActivityStatusBadge {
 const AGENT_LINE_RE = /^(Market|Risk|Cost):\s*(YES|NO|ABSTAIN)\.?\s*(.*)$/;
 const BOILERPLATE_LINE = "Demo only. This is not investment advice.";
 
-/** Splits an activity log message into a top summary, per-agent vote/reason lines, and extra notes. */
+const CANONICAL_AGENTS: readonly { label: AgentSummaryLine["agent"]; key: "market" | "risk" | "cost" }[] = [
+  { label: "Market", key: "market" },
+  { label: "Risk", key: "risk" },
+  { label: "Cost", key: "cost" },
+];
+
+/** Splits an activity log message into a top summary, per-agent parsed lines, and extra notes. */
 export function formatActivityMessage(message: string): FormattedActivityMessage {
   const normalized = message
     .replace(/\r\n/g, "\n")
@@ -68,6 +75,34 @@ export function formatActivityMessage(message: string): FormattedActivityMessage
     agentLines,
     notes,
   };
+}
+
+/**
+ * Combines authoritative structured votes from `entry.votes` with optional parsed prose reasons.
+ * - When `votes` is null, returns an empty list (never fabricates vote badges from prose).
+ * - When `votes` is present, always returns all three agents with their authoritative vote.
+ * - Parsed reason text is attached only when the parsed line agrees with the authoritative vote,
+ *   so partial or conflicting LLM explanations can never hide or flip real runner votes.
+ */
+export function resolveActivityAgentRows(
+  votes: AutonomousLogEntry["votes"],
+  parsedLines: readonly AgentSummaryLine[],
+): AgentSummaryLine[] {
+  if (!votes) return [];
+
+  const parsedByAgent = new Map<AgentSummaryLine["agent"], AgentSummaryLine>();
+  for (const line of parsedLines) {
+    if (!parsedByAgent.has(line.agent)) {
+      parsedByAgent.set(line.agent, line);
+    }
+  }
+
+  return CANONICAL_AGENTS.map(({ label, key }) => {
+    const authoritativeVote = votes[key];
+    const parsed = parsedByAgent.get(label);
+    const reason = parsed && parsed.vote === authoritativeVote ? parsed.reason : "";
+    return { agent: label, vote: authoritativeVote, reason };
+  });
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   type ActivityStatusBadge,
   activityStatusBadges,
   formatActivityMessage,
+  resolveActivityAgentRows,
 } from "~~/components/agenttrust/autonomous/activity-presentation";
 import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
 import { USDC_DECIMALS } from "~~/lib/constants";
@@ -172,6 +173,8 @@ export function ActivityLog({ chainId = sepolia.id }: { chainId?: number }) {
             {entries.map((e, i) => {
               const link = simulated ? null : explorerTxUrl(chainId, e.txHash);
               const formatted = formatActivityMessage(e.message);
+              const agentRows = resolveActivityAgentRows(e.votes, formatted.agentLines);
+              const hasAgentReasons = agentRows.some(row => row.reason.length > 0);
               const badges = activityStatusBadges(e);
               return (
                 <li
@@ -196,23 +199,30 @@ export function ActivityLog({ chainId = sepolia.id }: { chainId?: number }) {
 
                   <p className="m-0 mt-2 font-medium text-base-content">{formatted.summary}</p>
 
-                  {formatted.agentLines.length > 0 ? (
-                    <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 rounded-md bg-base-200/40 p-2.5 text-xs">
-                      {formatted.agentLines.map(line => (
-                        <li key={line.agent} className="flex flex-wrap items-baseline gap-2">
-                          <span className={`badge badge-xs shrink-0 ${voteClasses[line.vote]}`}>
-                            {line.agent} {line.vote}
+                  {agentRows.length > 0 ? (
+                    hasAgentReasons ? (
+                      <ul
+                        className="m-0 mt-2 flex list-none flex-col gap-1.5 rounded-md bg-base-200/40 p-2.5 text-xs"
+                        aria-label="Agent votes"
+                      >
+                        {agentRows.map(row => (
+                          <li key={row.agent} className="flex flex-wrap items-baseline gap-2">
+                            <span className={`badge badge-xs shrink-0 ${voteClasses[row.vote]}`}>
+                              {row.agent} {row.vote}
+                            </span>
+                            {row.reason && <span className="text-base-content/80">{row.reason}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Agent votes">
+                        {agentRows.map(row => (
+                          <span key={row.agent} className={`badge badge-sm ${voteClasses[row.vote]}`}>
+                            {row.agent} {row.vote}
                           </span>
-                          {line.reason && <span className="text-base-content/80">{line.reason}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : e.votes ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Agent votes">
-                      <span className={`badge badge-sm ${voteClasses[e.votes.market]}`}>Market {e.votes.market}</span>
-                      <span className={`badge badge-sm ${voteClasses[e.votes.risk]}`}>Risk {e.votes.risk}</span>
-                      <span className={`badge badge-sm ${voteClasses[e.votes.cost]}`}>Cost {e.votes.cost}</span>
-                    </div>
+                        ))}
+                      </div>
+                    )
                   ) : (
                     <div className="mt-2">
                       <span className="badge badge-sm badge-ghost">No votes</span>
