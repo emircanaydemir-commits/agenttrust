@@ -6,10 +6,20 @@ import type { GuardrailPolicy, Scenario, ScenarioResult } from "./scenarios";
  * and a run that finishes for an old context is ignored, so a result for wallet A never shows under wallet B.
  */
 
+/** T54: the policy and budget read on-chain for the run, so "Show details" shows the values actually tested. */
+export interface GuardrailRunSnapshot {
+  policy: GuardrailPolicy;
+  /** USDC (6 decimals) left in today's budget at the run's block. */
+  remainingToday: bigint;
+  /** Live quote for the allowed trade; undefined when none could be read. */
+  quoteOut?: bigint;
+}
+
 export type GuardrailRow = {
   scenario: Scenario;
   state: "pending" | "running" | "skipped" | "done";
   result?: ScenarioResult;
+  snapshot?: GuardrailRunSnapshot;
 };
 
 export interface GuardrailContextInput {
