@@ -6,6 +6,7 @@ import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { getAccount } from "wagmi/actions";
 import { ActivityLog } from "~~/components/agenttrust/autonomous/ActivityLog";
+import { GuardrailTest } from "~~/components/agenttrust/autonomous/GuardrailTest";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
@@ -233,6 +234,7 @@ export default function AutonomousPage() {
         </section>
       )}
       <RunnerStatus />
+      <GuardrailTest />
       <p className="m-0 text-sm" role="note">
         Manual USDC approvals share this allowance and can change the autonomous budget.
       </p>
