@@ -52,7 +52,8 @@ network and Uniswap settings, configure these runner variables:
 - `MAX_TRADES_PER_RUN` — maximum trades before the runner exits.
 - `POLL_INTERVAL_S`, `COOLDOWN_S` — polling interval and cooldown in seconds.
 - `RUNNER_AGENT_ENS` — optional Sepolia ENS name of the agent wallet. When set, the runner stops unless the
-  name resolves to the signing wallet, and publishes a status record after each confirmed trade.
+  name resolves to the signing wallet. After a confirmed trade it attempts to publish a status record, when
+  the name's owner has delegated that record to the agent.
 
 ```bash
 yarn runner
@@ -182,17 +183,20 @@ What the name is used for:
   [`PolicyForm.tsx`](packages/nextjs/components/agenttrust/autonomous/PolicyForm.tsx). It is resolved to an
   address before the user signs `setAgentPolicy`.
 - **Checking the agent.** [`RunnerStatus.tsx`](packages/nextjs/components/agenttrust/autonomous/RunnerStatus.tsx)
-  and [`agent-identity.ts`](packages/nextjs/lib/ens/agent-identity.ts) verify the active policy agent with
-  forward and reverse resolution.
+  and [`agent-identity.ts`](packages/nextjs/lib/ens/agent-identity.ts) verify the active policy agent. When a name is known
+  (typed by the user or set in `RUNNER_AGENT_ENS`), it is resolved forward and compared with the on-chain
+  agent address. Reverse lookup is used only when no name is given.
 - **Agent profile.** [`AgentIdentityCard.tsx`](packages/nextjs/components/agenttrust/autonomous/AgentIdentityCard.tsx)
   shows the ENSIP-26 text records. On the demo name, `agent-context` describes the agent and
   `agent-endpoint[web]` points to <https://agenttrust-psi.vercel.app/autonomous>.
-- **Runner check.** Before trading, [`autonomous-runner.ts`](packages/nextjs/scripts/autonomous-runner.ts)
+- **Runner check.** When it starts, [`autonomous-runner.ts`](packages/nextjs/scripts/autonomous-runner.ts)
   checks the name with [`runner-ens.ts`](packages/nextjs/lib/autonomous/runner-ens.ts) and stops if it does
   not resolve to the signing wallet.
 - **Trade status.** After a confirmed swap, [`status-publisher.ts`](packages/nextjs/lib/ens/status-publisher.ts)
-  writes a trade summary to the `agenttrust.status` text record with ENSv2 `PermissionedResolver.setText`.
-  The interface cross-checks it against the on-chain `TradeVault.SwapExecuted` logs.
+  attempts to write a trade summary to the `agenttrust.status` text record with ENSv2
+  `PermissionedResolver.setText`. It tries only when the agent holds the delegated role, and a failed write
+  does not change the trade result. The interface cross-checks the record against the on-chain
+  `TradeVault.SwapExecuted` logs.
 
 The agent may write only that one record. The name's owner delegated the `agenttrust.status` key to the agent
 wallet with `grantSetterRoles`
@@ -201,8 +205,9 @@ block 12276707); the agent has no root role on the resolver.
 [`ens-grant-status-role.ts`](packages/nextjs/scripts/ens-grant-status-role.ts) prepares and simulates that
 grant without sending anything.
 
-Status on Dec 5: the name, both profile records, the grant and the runner check are live on Sepolia.
-`agenttrust.status` is still empty, because no autonomous trade has been confirmed since the grant.
+Status on Dec 5: the name, both profile records and the grant are on Sepolia. A local runner started with
+`RUNNER_AGENT_ENS` set passed the name check. `agenttrust.status` was empty when we last read it; we have not
+yet seen a status write end to end.
 
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan
