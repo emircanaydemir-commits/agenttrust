@@ -108,9 +108,11 @@ const RULE_NO_CODES: readonly ReasonCode[] = ["OK", "RISK_VETO", "COST_VETO"];
 /**
  * Status comes from the agent's vote and reason code, never from re-checking the numbers (T56).
  * YES -> passed; NO on the rule -> blocked; NO for missing/stale/invalid data, ABSTAIN, no agent or a
- * missing metric -> no data. In a PROPOSED decision a Market NO cannot block (manual mode): warning.
+ * missing metric -> no data. In a PROPOSED decision a Market NO or ABSTAIN cannot block (manual mode):
+ * it is the Market warning the user must acknowledge, so the row says "warning".
  */
 function statusFor(agent: AgentResult | undefined, hasData: boolean, decision?: Decision): RuleStatus {
+  if (agent?.agent === "market" && decision === "PROPOSED" && agent.vote !== "YES") return "warning";
   if (!agent || agent.vote === "ABSTAIN" || !hasData) return "no-data";
   if (agent.vote === "YES") return "passed";
   if (!RULE_NO_CODES.includes(agent.reasonCode)) return "no-data";
