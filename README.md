@@ -218,13 +218,29 @@ yet seen a status write end to end.
 
 ## Known limitations
 
-- **The agent budget is the USDC allowance, shared with Manual trades.** TradeVault has no separate
-  autonomous budget: the policy's "total allowance" is the ERC-20 allowance you gave TradeVault, and Manual
-  trades use the same allowance. ERC-20 `approve` replaces the allowance instead of adding to it. A Manual
-  approval you do not complete raises what the agent may spend (still inside its per-trade and daily limits,
-  its max price and its expiry). A completed Manual trade uses part of the agent budget. The Manual page warns
-  about this before you approve or sign when you have an active agent policy
+Found in our own security review on Dec 5. The deployed TradeVault on Sepolia stays as it is for the
+hackathon; both fixes below need a contract change.
+
+**1. Slippage is checked against the agent's own quote.**
+
+- What it limits: TradeVault enforces the per-trade limit, the daily limit and the max price on-chain, for
+  every agent trade. The agent can never buy above your max price, and the WETH always goes to your wallet.
+- What it does not limit: the slippage limit is applied to the `quoteOut` value the agent submits, not to a
+  price the contract reads itself. A compromised agent key could submit a low quote and make a trade fill
+  at a worse price than your slippage setting suggests, up to your max price. Keep the max price close to
+  the market price.
+- Planned fix: derive the minimum output on-chain from the Uniswap pool's TWAP instead of the agent's quote.
+
+**2. The agent budget is the USDC allowance, shared with Manual trades.**
+
+- What it limits: the agent can spend at most the USDC allowance you gave TradeVault, and every agent
+  trade still has to stay inside the per-trade and daily limits, the max price and the expiry.
+- What it does not limit: TradeVault has no separate autonomous budget. Manual trades use the same allowance,
+  and ERC-20 `approve` replaces the allowance instead of adding to it. A Manual approval you do not complete
+  raises what the agent may spend; a completed Manual trade uses part of the agent budget. The Manual page
+  warns about this before you approve or sign when you have an active agent policy
   ([`manual-approval.ts`](packages/nextjs/lib/manual-approval.ts)).
+- Planned fix: a separate autonomous budget counter in TradeVault, so Manual approvals no longer change it.
 
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan
