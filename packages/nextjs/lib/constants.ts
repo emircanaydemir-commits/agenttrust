@@ -17,6 +17,7 @@ export const ONE_ETHER_WEI = 10n ** 18n;
 export const MAX_MARKET_DATA_AGE_S = 600; // market data at most 10 min old
 export const QUOTE_TTL_S = 90; // quote valid for 90 s
 export const TX_DEADLINE_S = 90; // tx deadline, always <= quoteExpiresAt
+export const TWAP_WINDOW_S = 1800; // Uniswap pool average price window: 30 min
 
 // ── Limits ────────────────────────────────────────────
 export const MAX_SLIPPAGE_BPS = 500;
@@ -32,6 +33,9 @@ export const RISK_RANGE_LIMIT_BPS: Readonly<Record<RiskProfile, number>> = {
   medium: 1000,
   high: 2000,
 };
+
+/** Cost: NO if the quote is more than this far above the pool's 30-minute average price (TWAP). */
+export const MAX_TWAP_PREMIUM_BPS = 200;
 
 // ── Market data ───────────────────────────────────────
 export const MARKET_ASSET_ID = "ethereum";
