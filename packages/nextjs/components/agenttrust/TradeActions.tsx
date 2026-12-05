@@ -13,6 +13,7 @@ import { revalidate } from "~~/lib/analysis/revalidate";
 import type { RevalidationContext, RevalidationIssue } from "~~/lib/analysis/revalidate";
 import { USDC_DECIMALS, WETH_DECIMALS } from "~~/lib/constants";
 import { formatContractError } from "~~/lib/contract-errors";
+import { sharedAllowanceWarning } from "~~/lib/manual-approval";
 import { nowUnixSeconds } from "~~/lib/time";
 import type { TradeFlowEvent, TradeFlowState } from "~~/lib/trade-flow/reducer";
 import { REVALIDATION_MESSAGES, reanalysisCanFix, tradeView } from "~~/lib/trade-flow/view";
@@ -81,6 +82,16 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
     approve,
     refetchAllowance,
   } = useUsdcAllowance({ amountIn: buyParams?.amountIn, usdcAddress: vaultUsdcAddress, chainId: activeChainId });
+
+  // Security finding O1: an agent policy spends from the same USDC allowance this flow approves.
+  const { data: rawAgentPolicy } = useReadContract({
+    address: tradeVault?.address,
+    abi: tradeVault?.abi,
+    functionName: "policies",
+    args: accountAddress ? [accountAddress] : undefined,
+    chainId: activeChainId,
+    query: { enabled: Boolean(tradeVault?.address && accountAddress) },
+  });
 
   const {
     step: executeStep,
@@ -291,6 +302,15 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
     analysis.quote?.poolFee === 0 ||
     Boolean(analysis.quote?.quoteId?.startsWith("mock-"));
   const formattedAmount = formatUnits(BigInt(buyParams.amountIn), USDC_DECIMALS);
+  const agentPolicy = Array.isArray(rawAgentPolicy) ? (rawAgentPolicy as readonly unknown[]) : undefined;
+  const sharedAllowanceNote = sharedAllowanceWarning({
+    policyAgent: typeof agentPolicy?.[0] === "string" ? agentPolicy[0] : undefined,
+    validUntil: typeof agentPolicy?.[5] === "bigint" ? agentPolicy[5] : undefined,
+    // Analysis time keeps render pure; a policy that expires minutes later only makes the note stale.
+    now: analysis.createdAtUnixSeconds,
+    allowance,
+    amountIn: BigInt(buyParams.amountIn),
+  });
 
   const handleApprove = async () => {
     const res = await approve();
@@ -391,6 +411,12 @@ export function TradeActions({ analysis, flow, analyzedFor, expectedChainId, onR
               {status === "ANALYZING" && (
                 <p role="status" className="m-0 text-sm">
                   Analyzing again with the same request…
+                </p>
+              )}
+
+              {(view.showApprove || view.showSign) && sharedAllowanceNote && (
+                <p role="note" className="alert alert-warning m-0 w-full text-sm">
+                  {sharedAllowanceNote}
                 </p>
               )}
 

@@ -216,5 +216,15 @@ Status on Dec 5: the name, both profile records and the grant are on Sepolia. A 
 `RUNNER_AGENT_ENS` set passed the name check. `agenttrust.status` was empty when we last read it; we have not
 yet seen a status write end to end.
 
+## Known limitations
+
+- **The agent budget is the USDC allowance, shared with Manual trades.** TradeVault has no separate
+  autonomous budget: the policy's "total allowance" is the ERC-20 allowance you gave TradeVault, and Manual
+  trades use the same allowance. ERC-20 `approve` replaces the allowance instead of adding to it. A Manual
+  approval you do not complete raises what the agent may spend (still inside its per-trade and daily limits,
+  its max price and its expiry). A completed Manual trade uses part of the agent budget. The Manual page warns
+  about this before you approve or sign when you have an active agent policy
+  ([`manual-approval.ts`](packages/nextjs/lib/manual-approval.ts)).
+
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan
