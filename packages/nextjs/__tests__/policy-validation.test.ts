@@ -3,6 +3,7 @@ import {
   POLICY_FIELD_PLACEHOLDERS,
   POLICY_FORM_DEFAULTS,
   approveButtonHint,
+  cleanAgentInput,
   defaultPolicyFormValues,
   policyFormLockNotice,
   validatePolicyFields,
@@ -72,6 +73,37 @@ describe("validatePolicyFields (B7 inline form errors)", () => {
     expect(validatePolicyFields({ ...validInput, budget: "2000", daily: "2000", maxTrade: "1001" }, NOW)).toMatchObject(
       { ok: false, invalidFields: ["maxTrade"] },
     );
+  });
+});
+
+describe("cleanAgentInput (T50 agent space trimming)", () => {
+  it("trims leading and trailing spaces around ENS names and addresses", () => {
+    expect(cleanAgentInput("  agent.agenttrust-demo.eth  ")).toEqual({
+      ok: true,
+      value: "agent.agenttrust-demo.eth",
+    });
+    expect(cleanAgentInput("\t 0x58aAb78686218ab0Df43DC5D9F6eF9428d2822D5 \n")).toEqual({
+      ok: true,
+      value: "0x58aAb78686218ab0Df43DC5D9F6eF9428d2822D5",
+    });
+  });
+
+  it("returns a clear space-specific error when internal spaces are present", () => {
+    expect(cleanAgentInput("agent.agenttrust-demo .eth")).toEqual({
+      ok: false,
+      message: "Remove spaces inside the agent address or ENS name.",
+    });
+    expect(cleanAgentInput("0x58aA 22D5")).toEqual({
+      ok: false,
+      message: "Remove spaces inside the agent address or ENS name.",
+    });
+  });
+
+  it("rejects empty or whitespace-only input", () => {
+    expect(cleanAgentInput("   ")).toEqual({
+      ok: false,
+      message: "Enter an agent wallet address or ENS name.",
+    });
   });
 });
 

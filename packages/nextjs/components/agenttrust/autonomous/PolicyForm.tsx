@@ -8,6 +8,7 @@ import {
   type PolicyFieldName,
   type PolicyFormValues,
   approveButtonHint,
+  cleanAgentInput,
   defaultPolicyFormValues,
   policyFormLockNotice,
   validatePolicyFields,
@@ -136,13 +137,23 @@ export function PolicyForm({
   const seqRef = useRef(0);
 
   useEffect(() => {
-    const trimmed = values.agent.trim();
-    if (!isEnsName(trimmed)) {
+    if (!values.agent.trim()) {
       setLiveResolution({ state: "idle" });
       onResolvedEnsName?.(null);
       return;
     }
-    const normalized = normalizeEnsName(trimmed);
+    const cleaned = cleanAgentInput(values.agent);
+    if (!cleaned.ok) {
+      setLiveResolution({ state: "error", message: cleaned.message });
+      onResolvedEnsName?.(null);
+      return;
+    }
+    if (!isEnsName(cleaned.value)) {
+      setLiveResolution({ state: "idle" });
+      onResolvedEnsName?.(null);
+      return;
+    }
+    const normalized = normalizeEnsName(cleaned.value);
     if (!normalized) {
       setLiveResolution({ state: "idle" });
       onResolvedEnsName?.(null);
@@ -151,7 +162,7 @@ export function PolicyForm({
     const seq = ++seqRef.current;
     setLiveResolution({ state: "resolving", name: normalized });
     const timer = setTimeout(() => {
-      void resolveAgentInput(sepoliaClient, trimmed)
+      void resolveAgentInput(sepoliaClient, cleaned.value)
         .then(result => {
           if (seqRef.current !== seq) return;
           setLiveResolution({ state: "resolved", result });
@@ -194,9 +205,20 @@ export function PolicyForm({
 
     setFormError(null);
     setInvalidFields([]);
+    const cleanedAgent = cleanAgentInput(values.agent);
+    if (!cleanedAgent.ok) {
+      setInvalidFields(["agent"]);
+      setFormError(cleanedAgent.message);
+      onError(cleanedAgent.message);
+      return;
+    }
+    const rawAgent = cleanedAgent.value;
+    if (values.agent !== rawAgent) {
+      setValues(prev => ({ ...prev, agent: rawAgent }));
+    }
+
     setSubmitting(true);
     try {
-      const rawAgent = values.agent.trim();
       let resolved: ResolvedAgentInput;
       try {
         resolved =
@@ -313,6 +335,10 @@ export function PolicyForm({
                 type="text"
                 value={values.agent}
                 onChange={e => updateField("agent", e.target.value)}
+                onBlur={() => {
+                  const trimmed = values.agent.trim();
+                  if (trimmed !== values.agent) updateField("agent", trimmed);
+                }}
                 placeholder={POLICY_FIELD_PLACEHOLDERS.agent}
                 maxLength={255}
                 autoComplete="off"

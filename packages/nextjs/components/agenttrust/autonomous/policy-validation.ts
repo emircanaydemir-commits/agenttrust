@@ -27,6 +27,23 @@ export interface ValidatedPolicyValues {
   maxSlippageBps: number;
 }
 
+export type AgentInputCheckResult = { ok: true; value: string } | { ok: false; message: string };
+
+/**
+ * Cleans pasted agent input (trims outer whitespace) and gives a clear error when internal spaces
+ * are present instead of failing later with a generic message.
+ */
+export function cleanAgentInput(raw: string): AgentInputCheckResult {
+  const value = raw.trim();
+  if (!value) {
+    return { ok: false, message: "Enter an agent wallet address or ENS name." };
+  }
+  if (/\s/.test(value)) {
+    return { ok: false, message: "Remove spaces inside the agent address or ENS name." };
+  }
+  return { ok: true, value };
+}
+
 export type PolicyValidationResult =
   { ok: true; values: ValidatedPolicyValues } | { ok: false; message: string; invalidFields: PolicyFieldName[] };
 

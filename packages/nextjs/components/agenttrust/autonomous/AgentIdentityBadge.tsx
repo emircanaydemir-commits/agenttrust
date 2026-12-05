@@ -12,6 +12,31 @@ export function verificationBadgeInfo(status: AgentIdentityStatus): {
     : { label: "Name mismatch", className: "badge-warning" };
 }
 
+export type IdentityCardVerificationDisplay =
+  { kind: "badge"; label: "Verified" | "Name mismatch"; className: string } | { kind: "note"; text: string };
+
+/**
+ * Presentation-only helper for AgentIdentityCard (T50): shows a verification badge only when an on-chain
+ * policy comparison exists; otherwise returns a neutral note instead of a misleading "Not verified" badge.
+ */
+export function identityCardVerificationDisplay(input: {
+  verificationStatus?: AgentIdentityStatus | null;
+  hasWallet: boolean;
+  hasPolicy: boolean;
+}): IdentityCardVerificationDisplay {
+  if (input.verificationStatus) {
+    const badge = verificationBadgeInfo(input.verificationStatus);
+    return { kind: "badge", ...badge };
+  }
+  if (!input.hasWallet) {
+    return { kind: "note", text: "Connect a wallet to verify" };
+  }
+  if (!input.hasPolicy) {
+    return { kind: "note", text: "Set a policy to verify" };
+  }
+  return { kind: "note", text: "Checking policy match…" };
+}
+
 export type AgentBadgePresentation =
   | { kind: "browser-agent"; label: "Browser agent · no ENS name" }
   | { kind: "ens"; name: string; status: AgentIdentityStatus }

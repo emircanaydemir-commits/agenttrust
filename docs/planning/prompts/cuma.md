@@ -331,3 +331,123 @@ GÖREV 3: T35 promptunu cuma.md'ye ekle (rapordaki "5.1 Cuma10.md" bölümü + b
 - Dal: cuma-prompts-2 (main'den; #45 main'de). Yalnızca docs/planning/prompts/cuma.md.
 - Commit: docs(planning): add Cuma's T35 prompts. PR (inceleyen Yılmaz).
 ```
+## 6. 5 Aralık'ta AI Aracına Verilen Promptlar
+
+### 6.1 PR #53 incelemesi ve T41 ENS ajan kimliği (`Cuma_ENS_5Ara.md`, 5 Ara)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust), repo WSL'de ~/agenttrust.
+Scaffold-ETH 2 (Foundry + Next.js), viem 2.57, wagmi, zod, Vitest, yarn 4. Ağ: Sepolia (11155111).
+Repodaki CLAUDE.md, AGENTS.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+AMAÇ: ETHGlobal "Best Integration of AI Agents with ENSv2" ödülü (ENS). Ajanımızın ENS adı, ajanın KİMLİĞİNİ ve
+DOĞRULANABİLİRLİĞİNİ gerçekten iyileştirmeli; süs olmamalı.
+Ödül şartları:
+- ENS'in ajanın kimliğini veya bulunabilirliğini nasıl iyileştirdiği açıkça görülmeli; kozmetik ekleme yetmez.
+- Ajan adları Sepolia'da kayıtlı olmalı ve çözümlenmeli (resolve).
+- Demo çalışır olmalı, SABİT KODLANMIŞ DEĞER YOK.
+
+GÖREV 0 (ÖNCE BU): PR #53 incelemesi (Çeçen, History sekmesi; inceleyen sensin).
+- gh pr checkout 53; packages/nextjs içinde yarn vitest run, yarn check-types, yarn next:lint.
+- fromBlock TRADE_VAULT_DEPLOY_BLOCK (12269649n) kullanılıyor mu, örnek/simüle veri yok mu, hata metninde RPC URL/ham hata sızmıyor mu, explorerTxUrl lib/explorer.ts'e taşınmış mı, mobil menüde History okunur mu kontrol et.
+- Sonuç: gh pr review 53 --approve veya --request-changes -b "...".
+
+YAPILACAKLAR (dal: t41-ens-agent-identity, güncel origin/main'den):
+1. Saf yardımcılar + testler (packages/nextjs/lib/ens/agent-identity.ts, __tests__/ens-agent-identity.test.ts):
+   isEnsName, resolveAgentInput, verifyAgentIdentity, readAgentProfile (ENSIP-26 agent-context, agent-endpoint[web], agenttrust.status).
+   Commit: feat(ens): resolve and verify the agent's ENS name
+2. Autonomous sayfası: PolicyForm adres veya ENS adı kabul etsin ve çözülen adresi göstersin; RunnerStatus ters/ileri doğrulama rozeti (Verified / Name mismatch); AgentIdentityCard profil ve Sepolia ENS App linki (veri yoksa gizli).
+   Commit: feat(ens): show and verify the agent's ENS identity on the autonomous page
+3. Runner: RUNNER_AGENT_ENS verilmişse adı çözüp ajan cüzdanıyla eşleşmiyorsa dursun (lib/env.ts, .env.example, test).
+   Commit: feat(runner): check the agent's ENS name before trading
+3b. Ajan kendi durumunu ENS'e yazar (ENSv2 PermissionedResolver.setText ile devredilmiş agenttrust.status anahtarı); alım CONFIRMED olunca { lastTx, at, spentTodayUsdc6, trades } yazar, başarısız olursa alımı etkilemez; AgentIdentityCard bunu zincirdeki SwapExecuted ile karşılaştırır.
+   Commit: feat(ens): let the agent publish its own status to its ENS name
+4. README'ye kısa "ENS agent identity" bölümü. Commit: docs(readme): explain the agent's ENS identity
+5. Kontroller: yarn vitest run, yarn check-types, yarn next:lint. PR #57 aç, inceleyen: YilmazD90.
+```
+
+### 6.2 T41b ENS durum yetkisi calldata düzeltmesi ve doğrulama betiği (`Cuma_ENS_Duzeltme_5Ara.md`, 5 Ara)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust), dal t41-ens-agent-identity, PR #57.
+Repodaki CLAUDE.md, AGENTS.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+SORUN: T41 raporundaki grantSetterRoles adımında verilen setter calldata'sı hatalı (ilk 32 baytlık kelimede 8 sıfır eksik; 450 karakter yerine 458 karakter olmalı).
+
+YAPILACAKLAR:
+1. Nedenini bul ve testle kanıtla: setText("0x", "agenttrust.status", "") için beklenen tam 458 karakterlik hex'i teste yaz ve kodun çıktısıyla karşılaştır.
+2. Salt okuma betik ekle: packages/nextjs/scripts/ens-grant-status-role.ts (RUNNER_AGENT_ENS ve ajan adresi env/argümandan; sabit değer yok; resolver'ı bulur, setter calldata + kaynak kimliğini üretir, grantSetterRoles çağrısını eth_call ile simüle eder, işlem göndermez, anahtar istemez, çıktıya RPC URL veya anahtar yazmaz, hazır cast send komutunu yazdırır).
+   Commit: feat(ens): print and simulate the status-role grant from code
+3. Betiği gerçek demo adıyla çalıştır ve çıktıyı rapora aynen yapıştır.
+4. main'i dala merge et (rebase yok), yarn vitest run, yarn check-types, yarn next:lint --max-warnings=0 çalıştır, PR #57'ye push et.
+```
+
+### 6.3 Otonom runner kontrolü ve PR #61 ActivityLog anahtar düzeltmesi (5 Ara)
+```text
+1. Otonom runner'ı başlat.
+2. Konsolda "Encountered two children with the same key, ... Keys should be unique" hatası veriyor, neden? (ActivityLog satır anahtarı aynı saniyede SUBMITTED ve CONFIRMED kayıtları için çakışıyordu -> status alanını anahtara ekleyip testle kanıtla, PR #61).
+3. Güncel main'i çek ve runner'ı yeniden başlat; her seferinde bir SUBMITTED bir CONFIRMED olması aynı alım işlemi için mi kontrol et.
+```
+
+### 6.4 PR #62 form kenarlık kontrastı düzeltmesi (`t46-theme`, 5 Ara)
+```text
+AgentTrust PR #62 (dal t46-theme), Yılmaz'ın "changes requested" yorumunu düzelt. gh pr checkout 62.
+Sorun: packages/nextjs/styles/globals.css:128 içindeki %30 opak kenarlık yüzünden form alanlarının sınırı kart zeminine karşı açık temada ~2,1:1, koyu temada ~2,3:1 kontrast veriyor (Manual formu ve Autonomous PolicyForm). WCAG 1.4.11 en az 3:1 ister.
+Yapılacak: alan kenarlığını, komşu kart zeminine karşı İKİ temada da en az 3:1 sağlayan bir tema rengiyle belirginleştir (sabit hex'i bileşene yazma, tema değişkeni kullan). Mevcut kontrast testine bu eşleşmeyi (alan kenarlığı / kart zemini, iki tema) ekle; test 3:1 altında kırılsın.
+Commit: fix(ui): make form field borders meet 3:1 contrast in both themes
+main'i dala al (git fetch origin && git merge origin/main, rebase yok). packages/nextjs içinde yarn vitest run, yarn check-types, yarn next:lint --max-warnings=0. Hook atlama yok (--no-verify yok). Push et, PR'a "düzeltildi" yaz, Yılmaz'dan yeniden inceleme iste.
+```
+
+### 6.5 T47 Autonomous sayfası sadeleştirme ve Footer temizliği (`Cuma_Autonomous_Frontend_5Ara.md`, 5 Ara)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust). Scaffold-ETH 2 (Next.js, DaisyUI 5, Tailwind 4), Vitest, yarn 4. Ağ: Sepolia.
+Repodaki CLAUDE.md, AGENTS.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+
+AMAÇ: Autonomous sayfası (/autonomous) ilk kez gelen birine "ajan ne yapıyor, ben neye izin veriyorum, sırada ne var" sorusunu kendisi cevaplasın. Manual sayfasındaki (PR #55) sadelik ve dil örnek alınsın. DAVRANIŞ DEĞİŞMEZ; yalnızca görünüm, yerleşim ve metin.
+
+Dal: güncel origin/main'den t47-autonomous-clarity.
+Yapılacaklar:
+1. Üste 3 adımlı şerit ("1 Set your limits -> 2 Approve USDC and sign the policy -> 3 The agent trades only inside them"), saf yardımcı fonksiyon + test.
+2. B4: Cüzdan yokken tek merkezî boş durum kutusu (HistoryEmptyState uyumlu); 7 pasif alan ve pasif düğmeler gizli.
+3. Politika alanlarına sade İngilizce yardım metinleri (Allowance, Per-trade limit, Daily limit, Max price, Max slippage, Expiry).
+4. B7: Politika form hatası 1. Approve USDC düğmesinin hemen üstünde görünsün, hatalı alan işaretlensin (saf doğrulama testi).
+5. B5: Activity log satırları özet cümle + ajan başına satır + ikincil kodlar; yinelenen NO_TRADE NO_TRADE rozeti tekilleştirilsin; PR #61 satır anahtarı korunsun. (Yılmaz incelemesi sonrası ek düzeltme: oy rozetleri her zaman yapısal e.votes alanından gelsin, kısmi/çelişen açıklama metinleri regresyon testiyle korunsun.)
+6. B3: Footer'dan şablon fiyat rozeti (useFetchNativeCurrencyPrice) ve Faucet kaldırılsın; GitHub, Built on Scaffold-ETH 2 ve tema düğmesi kalsın.
+7. Yalnızca tema sınıfları; sabit hex yok. Mobil (390x844) + masaüstü (1280x900) açık/koyu ekran görüntüleri.
+Kontroller: yarn vitest run, yarn check-types, yarn next:lint --max-warnings=0. PR #64 aç, inceleyen: YilmazD90.
+```
+
+### 6.6 PR #65 incelemesi (`T48` tarayıcı ajanı) ve commit dengesi notu (`Cuma_Commit_Dengesi_Notu_5Ara.md`, 5 Ara)
+```text
+AgentTrust PR #65'i incele (inceleyen benim). gh pr checkout 65; packages/nextjs içinde yarn vitest run, yarn check-types,
+yarn next:lint --max-warnings=0, yarn next:build.
+Bu PR her kullanıcının tarayıcısında bir ajan anahtarı üretip localStorage'da saklıyor ve executeBuyFor işlemini o anahtarla imzalıyor.
+Özellikle bak:
+1. Anahtar tarayıcıdan çıkıyor mu (fetch gövdeleri, /api/analyze, console, hata mesajları, ekrandaki metinler, URL)? Bunu kanıtlayan test var mı?
+2. Hesap ya da ağ değişince döngü duruyor mu; A hesabının ajanı B hesabında kullanılabiliyor mu; bekleyen imza iptal ediliyor mu?
+3. Ajan politikadaki ajanla eşleşmiyorsa ya da politika bitmişse işlem GÖNDERİLMİYOR mu?
+4. Aynı anda iki tur çalışabiliyor mu; bileşen kapanınca döngü duruyor mu?
+5. runner-core.ts, karar kuralları, sözleşme çağrıları ve yerel çalıştırıcı (yarn runner) DEĞİŞMEMİŞ mi?
+6. Yalnızca Sepolia / yerel ağda mı çalışıyor; gaz çekme ve ajan silme akışı para kaybettirebilir mi?
+7. README ve karttaki metinler dürüst mü (sekme kapanınca durur; ENS adı yok; anahtar yalnızca bu tarayıcıda)?
+Sonuç: gh pr review 65 --approve ya da --request-changes -b "<kısa gerekçe>". Kod değiştirme. İşlem gönderme, imza atma.
+```
+
+### 6.7 T50 canlı site kontrolü, küçük hata düzeltmeleri ve prompt arşivi (`Cuma_T50_Canli_Test_ve_Promptlar_5Ara.md`, 5 Ara)
+```text
+Bağlam: AgentTrust (github.com/emircanaydemir-commits/agenttrust). Scaffold-ETH 2 (Next.js, DaisyUI 5, Tailwind 4), Vitest, yarn 4.
+Repodaki CLAUDE.md, AGENTS.md, docs/ARCHITECTURE.md ve docs/SCOPE.md kurallarına uy. Komutları sen çalıştır.
+Dal: #64 main'e girdikten SONRA güncel origin/main'den t50-live-check.
+
+AMAÇ: canlı site (https://agenttrust-psi.vercel.app) jüri denediğinde takılmasın.
+A. Elle kontrol (kendi Sepolia test cüzdanıyla; işlem göndermeden):
+   1. Connect Wallet ve yanlış ağ mesajı.
+   2. Manual -> Analyze: canlı fiyat, üç oy, hata mesajları.
+   3. Autonomous: cüzdan yok / politika yok / politika var; ENS çözümü (agent.agenttrust-demo.eth) ve boşluklu girdi hatası.
+   4. History: boş durum ve liste.
+   5. Mobil (390x844) ve açık/koyu tema kontrolü.
+   Sonuçları tablo olarak rapora yaz; görmediğin şeyi "çalışıyor" yazma.
+B. Bulduğun küçük hataları düzelt (en çok 3 commit, davranış/karar kuralları değişmez; Cost kartındaki ham TWAP adları T51'e ayrıldı):
+   1. Ajan adı alanındaki baş/son boşlukları kırp (trim) ve içteki boşluk için net hata mesajı göster (+ test).
+   2. Cüzdan/politika yokken ajan kimlik kartındaki "Not verified" rozeti yerine nötr bir ifade göster ("Connect a wallet to verify" / "Set a policy to verify"; doğrulama mantığına dokunma, + test).
+C. docs/planning/prompts/cuma.md: 5 Aralık'ta AI aracına verdiğin promptları sona ekle. Var olanı silme; anahtar/RPC adresi içermediğini kontrol et.
+Kontroller: yarn vitest run, yarn check-types, yarn next:lint --max-warnings=0. PR aç, inceleyen: YilmazD90.
+```
