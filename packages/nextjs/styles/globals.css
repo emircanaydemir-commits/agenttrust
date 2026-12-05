@@ -33,6 +33,7 @@
   --color-base-200: #f6f6fb;
   --color-base-300: #dcd9ec;
   --color-base-content: #1a1830;
+  --color-field-border: #76738e;
   --color-info: #1f63a8;
   --color-info-content: #ffffff;
   --color-success: #087a67;
@@ -64,6 +65,7 @@
   --color-base-200: #13142a;
   --color-base-300: #3a3d68;
   --color-base-content: #f4f5fb;
+  --color-field-border: #7d80a8;
   --color-info: #6cb6ff;
   --color-info-content: #0f1020;
   --color-success: #2fd4a3;
@@ -125,12 +127,13 @@
   font-weight: 600;
 }
 
-/* Fields stand apart from the card they sit on (thin border + a slightly different fill). */
+/* Fields stand apart from the card they sit on (opaque >= 3:1 border in both themes, WCAG 1.4.11). */
 .input,
 .select,
 .textarea {
   background-color: var(--color-base-200);
-  border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+  --input-color: var(--color-field-border);
+  border-color: var(--color-field-border);
 }
 
 /* Keyboard focus stays visible in both themes (purple on light, teal on dark). */

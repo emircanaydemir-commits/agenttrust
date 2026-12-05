@@ -75,4 +75,18 @@ describe.each(["light", "dark"] as const)("%s theme", name => {
   it.each([["base-100"], ["base-200"]])("primary buttons stand out on %s (3:1)", bg => {
     expect(contrastRatio(t.primary, t[bg])).toBeGreaterThanOrEqual(AA_UI);
   });
+
+  it.each([["base-100"], ["base-200"]])("form field borders stand out against %s (WCAG 1.4.11 3:1)", bg => {
+    expect(t["field-border"], "missing --color-field-border").toBeDefined();
+    expect(t[bg], `missing --color-${bg}`).toBeDefined();
+    expect(contrastRatio(t["field-border"], t[bg])).toBeGreaterThanOrEqual(AA_UI);
+  });
+});
+
+describe("form field border rule", () => {
+  it("applies the opaque --color-field-border theme variable to .input, .select, and .textarea", () => {
+    expect(css).toMatch(
+      /\.input,\s*\.select,\s*\.textarea\s*\{[\s\S]*?border-color:\s*var\(--color-field-border\);[\s\S]*?\}/,
+    );
+  });
 });
