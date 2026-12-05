@@ -173,6 +173,8 @@ export async function runRound(config: RunnerConfig, deps: RunnerDeps, state: Ru
   // Kept outside try: once a tx is sent, cooldown and trade count must hold even if a later step throws.
   let current: RunnerState = state;
   let sentHash: `0x${string}` | null = null;
+  // Set right before send: a send that throws may still have reached the node (lost response, timeout).
+  let sendAttempted = false;
   try {
     const policy = await deps.readPolicy(config.user);
     const skip = policySkipReason(policy, config, at);
@@ -227,10 +229,14 @@ export async function runRound(config: RunnerConfig, deps: RunnerDeps, state: Ru
       return { outcome: "SIMULATION_FAILED", state: next, stop: false };
     }
 
-    const txHash = await deps.send(config.user, params);
-    sentHash = txHash;
+    // Count the trade and start the cooldown BEFORE sending (security finding O2). If send throws after
+    // the node accepted the tx, the next round must not send a second trade straight away. Trade-off: a
+    // send that really failed also waits one cooldown; that is the safe side.
     const traded: RunnerState = { ...next, lastTradeAt: at, tradesThisRun: next.tradesThisRun + 1 };
     current = traded;
+    sendAttempted = true;
+    const txHash = await deps.send(config.user, params);
+    sentHash = txHash;
     await deps.appendLog({ ...entry, status: "SUBMITTED", txHash, message: "executeBuyFor sent by the agent wallet." });
 
     const receipt = await deps.waitForReceipt(txHash);
@@ -277,7 +283,9 @@ export async function runRound(config: RunnerConfig, deps: RunnerDeps, state: Ru
         txHash: sentHash,
         message: sentHash
           ? `Sent, but the receipt could not be read (${name}); check the tx link.`
-          : `Round failed (${name}); will retry next round.`,
+          : sendAttempted
+            ? `Sending failed (${name}); the trade may have been sent. Check the agent wallet before the next trade.`
+            : `Round failed (${name}); will retry next round.`,
       });
     } catch {
       // The log itself failed; the runner script reports this on stderr.
