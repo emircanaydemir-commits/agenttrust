@@ -26,12 +26,47 @@ export type PolicyDraft = {
 };
 
 const numericFields = [
-  { name: "validUntil", label: "Expires (local time)", type: "datetime-local" },
-  { name: "budget", label: "Total USDC allowance", placeholder: "100", type: "text" },
-  { name: "maxTrade", label: "Per-trade limit (USDC)", placeholder: "10", type: "text" },
-  { name: "daily", label: "Daily limit (USDC)", placeholder: "25", type: "text" },
-  { name: "price", label: "Maximum price (USDC/ETH)", placeholder: "50000", type: "text" },
-  { name: "slippage", label: "Maximum slippage (%)", placeholder: "0.5", type: "text" },
+  {
+    name: "validUntil",
+    label: "Expires (local time)",
+    help: "After this time the agent can no longer trade.",
+    type: "datetime-local",
+  },
+  {
+    name: "budget",
+    label: "Total USDC allowance",
+    help: "The most USDC the vault may ever take from your wallet for this policy.",
+    placeholder: "100",
+    type: "text",
+  },
+  {
+    name: "maxTrade",
+    label: "Per-trade limit (USDC)",
+    help: "The most USDC the agent may spend in one trade.",
+    placeholder: "10",
+    type: "text",
+  },
+  {
+    name: "daily",
+    label: "Daily limit (USDC)",
+    help: "The most USDC the agent may spend in one day.",
+    placeholder: "25",
+    type: "text",
+  },
+  {
+    name: "price",
+    label: "Maximum price (USDC/ETH)",
+    help: "The agent never buys ETH above this price.",
+    placeholder: "50000",
+    type: "text",
+  },
+  {
+    name: "slippage",
+    label: "Maximum slippage (%)",
+    help: "How far the final price may move while a trade is processed.",
+    placeholder: "0.5",
+    type: "text",
+  },
 ] as const;
 
 function decimal(value: string, precision: number, name: string) {
@@ -175,6 +210,9 @@ export function PolicyForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium">Agent wallet address or ENS name</span>
+            <span className="text-xs text-base-content/70">
+              Address or Sepolia ENS name of the wallet allowed to submit trades.
+            </span>
             <input
               required
               name="agent"
@@ -204,6 +242,7 @@ export function PolicyForm({
           {numericFields.map(field => (
             <label key={field.name} className="flex flex-col gap-1">
               <span className="text-sm font-medium">{field.label}</span>
+              <span className="text-xs text-base-content/70">{field.help}</span>
               <input
                 required
                 name={field.name}
