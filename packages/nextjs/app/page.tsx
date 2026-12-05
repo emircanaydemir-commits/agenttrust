@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { isAddress, zeroAddress } from "viem";
+import { sepolia } from "viem/chains";
 import { useAccount } from "wagmi";
 import { AgentCard } from "~~/components/agenttrust/AgentCard";
 import { ConditionsForm } from "~~/components/agenttrust/ConditionsForm";
@@ -19,13 +20,15 @@ import scaffoldConfig from "~~/scaffold.config";
 type Scenario = (typeof analysisScenarios)[number]["id"];
 type Source = "live" | Scenario;
 
+const manualSteps = ["Set your conditions", "Three agents vote", "You approve and sign"];
+
 function sourceLine(source: Source, server: AnalysisServerInfo | null, serverError: string | null): string {
   if (source !== "live") return "Simulated scenario from local fixtures. Nothing here comes from a live source.";
   if (serverError) return "The analysis server is not reachable or not configured.";
   if (!server) return "Connecting to the analysis server…";
   if (server.useMocks) return "Server analysis with simulated data (USE_MOCKS=true). Prices are not real.";
-  const market = server.marketDataProvider === "coingecko" ? "CoinGecko" : server.marketDataProvider;
-  return `Live analysis: market data from ${market}, quote from Uniswap v3 QuoterV2 (chain ${server.chainId}).`;
+  const network = server.chainId === sepolia.id ? "Sepolia test network" : `chain ${server.chainId}`;
+  return `Live prices from CoinGecko and Uniswap v3 (${network}).`;
 }
 
 const Home = () => {
@@ -44,6 +47,8 @@ const Home = () => {
   // ── T21b: trade flow (ARCHITECTURE.md 8.2). The page owns the state machine; TradeActions drives it. ──
   const flow = useTradeFlow();
   const { dispatch: flowDispatch, state: flowState } = flow;
+  const voting = loading || flowState.status === "ANALYZING";
+  const activeStep = voting ? 2 : result?.decision.decision === "PROPOSED" ? 3 : result ? 2 : 1;
   const [analyzedFor, setAnalyzedFor] = useState<`0x${string}`>(zeroAddress);
   const expectedChainId =
     source === "live" && server ? server.chainId : (scaffoldConfig.targetNetworks[0]?.id ?? 31337);
@@ -146,6 +151,24 @@ const Home = () => {
           </select>
         </label>
       </header>
+
+      <ol aria-label="Manual trade steps" className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+        {manualSteps.map((step, index) => {
+          const current = activeStep === index + 1;
+          return (
+            <li
+              key={step}
+              aria-current={current ? "step" : undefined}
+              className={`flex items-start gap-2 rounded-lg border p-2 text-sm sm:items-center sm:p-3 ${
+                current ? "border-primary bg-primary text-primary-content font-semibold" : "border-base-300 bg-base-100"
+              }`}
+            >
+              <span className="shrink-0 font-semibold">{index + 1}</span>
+              <span>{step}</span>
+            </li>
+          );
+        })}
+      </ol>
 
       <ConditionsForm initial={defaultConditions} onAnalyze={next => void analyze(next)} busy={loading} />
 
