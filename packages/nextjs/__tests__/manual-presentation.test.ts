@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildGuardrailChecks,
   comparePrices,
   costMetric,
   decisionTone,
   formatPriceDifference,
 } from "~~/components/agenttrust/manual-presentation";
+import { defaultConditions, mockAnalysis } from "~~/lib/mock/analysis-fixtures";
 
 describe("Manual price comparison", () => {
   it("scales both bars to the highest price in either direction", () => {
@@ -40,4 +42,43 @@ it("labels and formats the Cost agent's average-price metrics", () => {
 it("uses a separate tone for each decision", () => {
   expect(decisionTone("PROPOSED")).toBe("yes");
   expect(decisionTone("NO_TRADE")).toBe("no");
+});
+
+describe("buildGuardrailChecks", () => {
+  it("marks passing and blocked checks accurately from authoritative agent results", () => {
+    const base = mockAnalysis("cost-veto", defaultConditions, 1_800_000_000);
+    const withTwap = {
+      ...base,
+      agents: base.agents.map(a =>
+        a.agent === "cost" ? { ...a, metrics: { ...a.metrics, twapPremiumBps: 5, maxTwapPremiumBps: 200 } } : a,
+      ),
+    };
+    const rows = buildGuardrailChecks(withTwap);
+    expect(rows.map(r => [r.id, r.status, r.badge])).toEqual([
+      ["market-change", "pass", "Pass"],
+      ["risk-range", "pass", "Pass"],
+      ["twap-premium", "pass", "Pass"],
+      ["price-limit", "fail", "Blocked"],
+    ]);
+  });
+
+  it("marks TWAP check as blocked when premium exceeds the 2% cap and unavailable when missing", () => {
+    const proposed = mockAnalysis("proposed", defaultConditions, 1_800_000_000);
+    const noTwapRows = buildGuardrailChecks(proposed);
+    expect(noTwapRows.find(r => r.id === "twap-premium")).toMatchObject({
+      status: "unavailable",
+      badge: "Unavailable",
+    });
+
+    const overTwap = {
+      ...proposed,
+      agents: proposed.agents.map(a =>
+        a.agent === "cost" ? { ...a, metrics: { ...a.metrics, twapPremiumBps: 250, maxTwapPremiumBps: 200 } } : a,
+      ),
+    };
+    expect(buildGuardrailChecks(overTwap).find(r => r.id === "twap-premium")).toMatchObject({
+      status: "fail",
+      badge: "Blocked",
+    });
+  });
 });

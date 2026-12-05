@@ -1,7 +1,18 @@
-import { comparePrices, formatPriceDifference } from "~~/components/agenttrust/manual-presentation";
+import {
+  type GuardrailCheckStatus,
+  buildGuardrailChecks,
+  comparePrices,
+  formatPriceDifference,
+} from "~~/components/agenttrust/manual-presentation";
 import { MAX_TWAP_PREMIUM_BPS, PRICE_X6_DECIMALS } from "~~/lib/constants";
 import { formatBps, formatDecimal, formatUsdPerEth, formatUsdcPerEth } from "~~/lib/format";
 import type { AnalysisResult } from "~~/lib/types";
+
+const guardrailBadgeClasses: Record<GuardrailCheckStatus, string> = {
+  pass: "bg-vote-yes text-vote-yes-content",
+  fail: "bg-vote-no text-vote-no-content",
+  unavailable: "bg-vote-abstain text-vote-abstain-content",
+};
 
 function PriceBar({
   label,
@@ -42,6 +53,7 @@ export function PricePanel({ result, loading }: { result: AnalysisResult | null 
   const metrics = result?.agents.find(agent => agent.agent === "cost")?.metrics;
   const prices = comparePrices(quote?.quotedUsdcPerEthX6, metrics?.twapUsdcPerEthX6);
   const difference = prices.differenceBps === null ? null : formatPriceDifference(prices.differenceBps);
+  const guardrails = result ? buildGuardrailChecks(result) : [];
   const figures = result
     ? [
         ["Quote", prices.quote ? formatUsdcPerEth(prices.quote) : "Unavailable"],
@@ -85,6 +97,25 @@ export function PricePanel({ result, loading }: { result: AnalysisResult | null 
                 </div>
               ))}
             </dl>
+            <div className="rounded-xl border border-base-300 bg-base-200/60 p-4">
+              <h2 className="m-0 text-sm font-semibold">Guardrail summary</h2>
+              <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0 text-sm">
+                {guardrails.map(row => (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-base-300 bg-base-100 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-medium">{row.label}</span>
+                      <span className="block text-xs tabular-nums text-base-content/70">{row.detail}</span>
+                    </div>
+                    <span className={`badge badge-sm border-0 font-semibold ${guardrailBadgeClasses[row.status]}`}>
+                      {row.badge}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
             {quote && (
               <p className="m-0 text-sm text-base-content/70">
                 Sepolia testnet pool prices can differ substantially from market prices.
