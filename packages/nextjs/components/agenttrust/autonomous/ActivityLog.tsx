@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { sepolia } from "viem/chains";
 import { z } from "zod";
+import {
+  type ActivityStatusBadge,
+  activityStatusBadges,
+  formatActivityMessage,
+} from "~~/components/agenttrust/autonomous/activity-presentation";
 import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
 import { USDC_DECIMALS } from "~~/lib/constants";
 import { explorerTxUrl } from "~~/lib/explorer";
@@ -11,7 +16,7 @@ import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
 
 /**
- * T28: autonomous activity log (ARCHITECTURE.md 10.3–10.4).
+ * T28 / B5: autonomous activity log (ARCHITECTURE.md 10.3–10.4).
  * Polls GET /api/autonomous/log every 5 s. Until the T26 endpoint exists (404 or unreachable),
  * it shows the simulated fixture, clearly labelled, and never links simulated hashes to an explorer.
  */
@@ -69,6 +74,10 @@ const statusClasses: Record<AutonomousLogStatus, string> = {
   REVERTED: "badge-error",
   ERROR: "badge-error",
 };
+
+function badgeClass(tone: ActivityStatusBadge["tone"]): string {
+  return tone === "outline" ? "badge-outline" : statusClasses[tone];
+}
 
 function formatTime(at: number, now: number): string {
   const ago = Math.max(0, now - at);
@@ -159,39 +168,76 @@ export function ActivityLog({ chainId = sepolia.id }: { chainId?: number }) {
         {source !== null && entries.length === 0 && <p className="m-0 text-sm">No autonomous rounds yet.</p>}
 
         {entries.length > 0 && (
-          <ol className="m-0 flex list-none flex-col gap-2 p-0" aria-live="polite">
+          <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-live="polite">
             {entries.map((e, i) => {
               const link = simulated ? null : explorerTxUrl(chainId, e.txHash);
+              const formatted = formatActivityMessage(e.message);
+              const badges = activityStatusBadges(e);
               return (
-                <li key={activityLogEntryKey(e, i)} className="rounded border border-base-300 p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="tabular-nums text-base-content/70">{formatTime(e.at, now)}</span>
-                    {e.votes ? (
-                      <span className="flex gap-1" aria-label="Agent votes">
-                        <span className={`badge badge-sm ${voteClasses[e.votes.market]}`}>Market {e.votes.market}</span>
-                        <span className={`badge badge-sm ${voteClasses[e.votes.risk]}`}>Risk {e.votes.risk}</span>
-                        <span className={`badge badge-sm ${voteClasses[e.votes.cost]}`}>Cost {e.votes.cost}</span>
-                      </span>
-                    ) : (
-                      <span className="badge badge-sm badge-ghost">No votes</span>
-                    )}
-                    <span className="badge badge-sm badge-outline">{e.decision ?? "—"}</span>
-                    <span className={`badge badge-sm ${statusClasses[e.status]}`}>{e.status}</span>
-                    {e.amountInUsdc6 && (
-                      <span className="tabular-nums">{formatUnits(BigInt(e.amountInUsdc6), USDC_DECIMALS)} USDC</span>
-                    )}
+                <li
+                  key={activityLogEntryKey(e, i)}
+                  className="rounded-lg border border-base-300 bg-base-100 p-4 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {badges.map(b => (
+                        <span key={b.label} className={`badge badge-sm ${badgeClass(b.tone)}`}>
+                          {b.label}
+                        </span>
+                      ))}
+                      {e.amountInUsdc6 && (
+                        <span className="font-medium tabular-nums">
+                          {formatUnits(BigInt(e.amountInUsdc6), USDC_DECIMALS)} USDC
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs tabular-nums text-base-content/60">{formatTime(e.at, now)}</span>
                   </div>
-                  <p className="m-0 mt-1">{e.message}</p>
-                  {e.reasonCodes.length > 0 && (
-                    <p className="m-0 mt-1 text-xs text-base-content/60">Reasons: {e.reasonCodes.join(", ")}</p>
+
+                  <p className="m-0 mt-2 font-medium text-base-content">{formatted.summary}</p>
+
+                  {formatted.agentLines.length > 0 ? (
+                    <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 rounded-md bg-base-200/40 p-2.5 text-xs">
+                      {formatted.agentLines.map(line => (
+                        <li key={line.agent} className="flex flex-wrap items-baseline gap-2">
+                          <span className={`badge badge-xs shrink-0 ${voteClasses[line.vote]}`}>
+                            {line.agent} {line.vote}
+                          </span>
+                          {line.reason && <span className="text-base-content/80">{line.reason}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : e.votes ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Agent votes">
+                      <span className={`badge badge-sm ${voteClasses[e.votes.market]}`}>Market {e.votes.market}</span>
+                      <span className={`badge badge-sm ${voteClasses[e.votes.risk]}`}>Risk {e.votes.risk}</span>
+                      <span className={`badge badge-sm ${voteClasses[e.votes.cost]}`}>Cost {e.votes.cost}</span>
+                    </div>
+                  ) : (
+                    <div className="mt-2">
+                      <span className="badge badge-sm badge-ghost">No votes</span>
+                    </div>
                   )}
+
+                  {formatted.notes.map(note => (
+                    <p key={note} className="m-0 mt-1.5 text-xs text-base-content/70">
+                      {note}
+                    </p>
+                  ))}
+
+                  {e.reasonCodes.length > 0 && (
+                    <p className="m-0 mt-2 font-mono text-xs text-base-content/60">
+                      Reasons: {e.reasonCodes.join(", ")}
+                    </p>
+                  )}
+
                   {e.txHash &&
                     (link ? (
-                      <a className="link mt-1 inline-block text-xs" href={link} target="_blank" rel="noreferrer">
+                      <a className="link mt-2 inline-block text-xs" href={link} target="_blank" rel="noreferrer">
                         View transaction on Sepolia Etherscan
                       </a>
                     ) : (
-                      <p className="m-0 mt-1 break-all text-xs text-base-content/60">
+                      <p className="m-0 mt-2 break-all text-xs text-base-content/60">
                         Tx {simulated ? "(simulated)" : ""}: <code>{e.txHash}</code>
                       </p>
                     ))}
