@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { validatePolicyFields } from "~~/components/agenttrust/autonomous/policy-validation";
+import {
+  POLICY_FORM_DEFAULTS,
+  defaultPolicyFormValues,
+  validatePolicyFields,
+} from "~~/components/agenttrust/autonomous/policy-validation";
 
 const NOW = 1_800_000_000;
 const FUTURE_ISO = new Date((NOW + 86_400) * 1000).toISOString().slice(0, 16);
@@ -65,5 +69,32 @@ describe("validatePolicyFields (B7 inline form errors)", () => {
     expect(validatePolicyFields({ ...validInput, budget: "2000", daily: "2000", maxTrade: "1001" }, NOW)).toMatchObject(
       { ok: false, invalidFields: ["maxTrade"] },
     );
+  });
+});
+
+describe("defaultPolicyFormValues (T52 Reset defaults)", () => {
+  it("returns expected baseline defaults and leaves expiry and agent blank", () => {
+    expect(defaultPolicyFormValues()).toEqual({
+      agent: "",
+      budget: "100",
+      maxTrade: "10",
+      daily: "25",
+      price: "50000",
+      slippage: "0.5",
+      validUntil: "",
+    });
+  });
+
+  it("returns a fresh copy on each reset without mutating POLICY_FORM_DEFAULTS", () => {
+    const first = defaultPolicyFormValues();
+    first.budget = "999";
+    first.agent = "agent.agenttrust-demo.eth";
+    expect(defaultPolicyFormValues()).toEqual(POLICY_FORM_DEFAULTS);
+  });
+
+  it("passes validatePolicyFields cleanly once a future expiry is provided", () => {
+    const defaults = defaultPolicyFormValues();
+    const res = validatePolicyFields({ ...defaults, validUntil: FUTURE_ISO }, NOW);
+    expect(res.ok).toBe(true);
   });
 });

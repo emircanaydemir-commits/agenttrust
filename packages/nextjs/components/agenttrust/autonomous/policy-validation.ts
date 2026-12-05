@@ -142,3 +142,23 @@ export function validatePolicyFields(input: PolicyNumericInputs, nowUnixS: numbe
     },
   };
 }
+
+export interface PolicyFormValues extends PolicyNumericInputs {
+  agent: string;
+}
+
+/** Default form inputs restored by the Reset button (local UI state only; never touches onchain state). */
+export const POLICY_FORM_DEFAULTS: Readonly<PolicyFormValues> = {
+  agent: "",
+  budget: "100",
+  maxTrade: "10",
+  daily: "25",
+  price: "50000",
+  slippage: "0.5",
+  validUntil: "",
+};
+
+/** Returns a fresh mutable copy of the default PolicyForm values. */
+export function defaultPolicyFormValues(): PolicyFormValues {
+  return { ...POLICY_FORM_DEFAULTS };
+}

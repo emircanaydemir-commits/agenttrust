@@ -3,7 +3,12 @@
 import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { type Address } from "viem";
 import { AdjustmentsHorizontalIcon, InformationCircleIcon } from "@heroicons/react/24/outline";
-import { type PolicyFieldName, validatePolicyFields } from "~~/components/agenttrust/autonomous/policy-validation";
+import {
+  type PolicyFieldName,
+  type PolicyFormValues,
+  defaultPolicyFormValues,
+  validatePolicyFields,
+} from "~~/components/agenttrust/autonomous/policy-validation";
 import { useSepoliaEnsClient } from "~~/components/agenttrust/autonomous/useSepoliaEnsClient";
 import {
   type ResolvedAgentInput,
@@ -118,7 +123,7 @@ export function PolicyForm({
   onResolvedEnsName?: (ensName: string | null) => void;
 }) {
   const sepoliaClient = useSepoliaEnsClient();
-  const [agentInput, setAgentInput] = useState("");
+  const [values, setValues] = useState<PolicyFormValues>(defaultPolicyFormValues);
   const [liveResolution, setLiveResolution] = useState<LiveResolution>({ state: "idle" });
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -126,7 +131,7 @@ export function PolicyForm({
   const seqRef = useRef(0);
 
   useEffect(() => {
-    const trimmed = agentInput.trim();
+    const trimmed = values.agent.trim();
     if (!isEnsName(trimmed)) {
       setLiveResolution({ state: "idle" });
       onResolvedEnsName?.(null);
@@ -157,7 +162,7 @@ export function PolicyForm({
         });
     }, 350);
     return () => clearTimeout(timer);
-  }, [agentInput, onResolvedEnsName, sepoliaClient]);
+  }, [values.agent, onResolvedEnsName, sepoliaClient]);
 
   function clearFormErrors() {
     setFormError(null);
@@ -165,17 +170,28 @@ export function PolicyForm({
     onEdit();
   }
 
+  function updateField<K extends keyof PolicyFormValues>(name: K, value: PolicyFormValues[K]) {
+    setValues(prev => ({ ...prev, [name]: value }));
+    clearFormErrors();
+  }
+
+  function handleReset() {
+    seqRef.current += 1;
+    setValues(defaultPolicyFormValues());
+    setLiveResolution({ state: "idle" });
+    onResolvedEnsName?.(null);
+    clearFormErrors();
+  }
+
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    const data = new FormData(event.currentTarget);
-    const read = (name: string) => String(data.get(name) ?? "").trim();
 
     setFormError(null);
     setInvalidFields([]);
     setSubmitting(true);
     try {
-      const rawAgent = read("agent");
+      const rawAgent = values.agent.trim();
       let resolved: ResolvedAgentInput;
       try {
         resolved =
@@ -199,12 +215,12 @@ export function PolicyForm({
 
       const validation = validatePolicyFields(
         {
-          validUntil: read("validUntil"),
-          budget: read("budget"),
-          maxTrade: read("maxTrade"),
-          daily: read("daily"),
-          price: read("price"),
-          slippage: read("slippage"),
+          validUntil: values.validUntil.trim(),
+          budget: values.budget.trim(),
+          maxTrade: values.maxTrade.trim(),
+          daily: values.daily.trim(),
+          price: values.price.trim(),
+          slippage: values.slippage.trim(),
         },
         Math.floor(Date.now() / 1000),
       );
@@ -239,7 +255,6 @@ export function PolicyForm({
   return (
     <form
       onSubmit={e => void submit(e)}
-      onChange={clearFormErrors}
       aria-label="Define your policy"
       className="card border border-base-300 bg-base-100 shadow-sm"
     >
@@ -271,8 +286,8 @@ export function PolicyForm({
                 required
                 name="agent"
                 type="text"
-                value={agentInput}
-                onChange={e => setAgentInput(e.target.value)}
+                value={values.agent}
+                onChange={e => updateField("agent", e.target.value)}
                 placeholder="0x… or agent.xxx.eth"
                 maxLength={255}
                 autoComplete="off"
@@ -318,6 +333,8 @@ export function PolicyForm({
                       required
                       name={field.name}
                       type={field.type}
+                      value={values[field.name]}
+                      onChange={e => updateField(field.name, e.target.value)}
                       placeholder={field.placeholder}
                       inputMode={field.type === "text" ? "decimal" : undefined}
                       maxLength={32}
@@ -352,22 +369,27 @@ export function PolicyForm({
         )}
 
         <div className="flex flex-col gap-2 border-t border-base-300 pt-4">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              className={`btn flex-1 sm:flex-none ${canSet ? "btn-outline" : "btn-primary"}`}
-              type="submit"
-              disabled={canSet || liveResolution.state === "resolving"}
-            >
-              1. Approve USDC
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button className="btn btn-ghost border border-base-300" type="button" onClick={handleReset}>
+              Reset
             </button>
-            <button
-              className={`btn flex-1 sm:flex-none ${canSet ? "btn-primary" : "btn-outline"}`}
-              type="button"
-              disabled={!canSet}
-              onClick={onSet}
-            >
-              2. Set agent policy
-            </button>
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+              <button
+                className={`btn flex-1 sm:min-w-44 sm:flex-none ${canSet ? "btn-outline" : "btn-primary"}`}
+                type="submit"
+                disabled={canSet || liveResolution.state === "resolving"}
+              >
+                1. Approve USDC
+              </button>
+              <button
+                className={`btn flex-1 sm:min-w-44 sm:flex-none ${canSet ? "btn-primary" : "btn-outline"}`}
+                type="button"
+                disabled={!canSet}
+                onClick={onSet}
+              >
+                2. Set agent policy
+              </button>
+            </div>
           </div>
           <p className="m-0 text-right text-xs text-base-content/60">
             Step 1 approves your USDC budget; Step 2 signs the on-chain agent policy (two separate transactions).
