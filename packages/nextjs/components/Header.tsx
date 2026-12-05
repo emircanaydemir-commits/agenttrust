@@ -8,7 +8,7 @@ import { FaucetButton, RainbowKitCustomConnectButton } from "~~/components/scaff
 import { useTargetNetwork } from "~~/hooks/scaffold-eth";
 
 export const menuLinks = [
-  { label: "Manual", href: "/" },
+  { label: "Manual", href: "/manual" },
   { label: "Autonomous", href: "/autonomous" },
   { label: "History", href: "/history" },
 ];
@@ -17,7 +17,7 @@ export const HeaderMenuLinks = () => {
   const pathname = usePathname();
 
   return menuLinks.map(({ label, href }) => {
-    const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
+    const isActive = pathname.startsWith(href);
     return (
       <li key={href}>
         <Link
