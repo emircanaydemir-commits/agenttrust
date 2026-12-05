@@ -39,6 +39,7 @@ import {
 } from "~~/lib/autonomous/browser-runner";
 import { initialRunnerState, runRound } from "~~/lib/autonomous/runner-core";
 import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
+import { readableReasons } from "~~/lib/explain/reason-label";
 import { explorerTxUrl } from "~~/lib/explorer";
 import { nowUnixSeconds } from "~~/lib/time";
 import type { RiskProfile } from "~~/lib/types";
@@ -530,9 +531,9 @@ function BrowserRounds({ rounds, chainId }: { rounds: AutonomousLogEntry[]; chai
                   </div>
                 )}
 
-                {entry.reasonCodes.length > 0 && (
-                  <p className="m-0 mt-2 font-mono text-xs text-base-content/60">
-                    Reasons: {entry.reasonCodes.join(", ")}
+                {readableReasons(entry.reasonCodes).length > 0 && (
+                  <p className="m-0 mt-2 break-words text-xs text-base-content/70">
+                    Reason: {readableReasons(entry.reasonCodes).join(" ")}
                   </p>
                 )}
 
