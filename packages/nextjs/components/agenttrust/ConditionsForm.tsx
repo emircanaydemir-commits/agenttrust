@@ -56,10 +56,12 @@ export function ConditionsForm({
   }
 
   return (
-    <form onSubmit={submit} className="card border border-base-300 bg-base-100">
+    <form onSubmit={submit} className="card border border-base-300 bg-base-100 shadow-sm">
       <div className="card-body gap-4 p-5">
-        <h2 className="card-title">Trade conditions</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="card-title">
+          Trade <span className="text-sm font-normal text-base-content/70">(Sepolia Testnet)</span>
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <div className="form-control gap-1">
             <label className="text-sm font-medium" htmlFor={`${formId}-amount`}>
               Amount (USDC)
@@ -139,7 +141,7 @@ export function ConditionsForm({
             {error}
           </p>
         )}
-        <button className="btn btn-primary self-start" type="submit" disabled={busy}>
+        <button className="btn btn-primary w-full" type="submit" disabled={busy}>
           {busy && <span className="loading loading-spinner loading-sm" aria-hidden="true" />}
           {busy ? "Analyzing…" : "Analyze"}
         </button>

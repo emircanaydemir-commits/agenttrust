@@ -1,4 +1,5 @@
 import { MarketWarning } from "~~/components/agenttrust/MarketWarning";
+import { decisionTone } from "~~/components/agenttrust/manual-presentation";
 import type { AnalysisResult, ReasonCode } from "~~/lib/types";
 
 const reasonLabels: Partial<Record<ReasonCode, string>> = {
@@ -19,6 +20,7 @@ export function DecisionPanel({
 }) {
   const { decision, reasonCodes, marketWarning } = result.decision;
   const proposed = decision === "PROPOSED";
+  const tone = decisionTone(decision);
   const marketVote = result.agents.find(agent => agent.agent === "market")?.vote;
   const requiresAcknowledgment = marketWarning || marketVote === "NO" || marketVote === "ABSTAIN";
   let summary = "The agents could not confirm a trade, so no trade will be made.";
@@ -31,11 +33,29 @@ export function DecisionPanel({
   }
 
   return (
-    <section className="card border border-base-300 bg-base-100" aria-label="Decision" aria-live="polite">
+    <section
+      className={`card border shadow-sm ${tone === "yes" ? "border-vote-yes-content/25 bg-vote-yes text-vote-yes-content" : "border-vote-no-content/25 bg-vote-no text-vote-no-content"}`}
+      aria-label="Decision"
+      aria-live="polite"
+    >
       <div className="card-body gap-4 p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="card-title">Decision</h2>
-          <span className={`badge ${proposed ? "badge-success" : "badge-error"}`}>{decision}</span>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-9 rounded-full bg-current/10 p-2"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d={proposed ? "m5 12 4 4L19 6" : "m6 6 12 12M18 6 6 18"} />
+          </svg>
+          <div>
+            <h2 className="m-0 text-sm font-medium">Decision</h2>
+            <span className="text-2xl font-bold">{proposed ? "PROPOSED" : "NO TRADE"}</span>
+          </div>
         </div>
         <p className="m-0 font-medium">{summary}</p>
         {result.explanation.text.trim() !== summary && <p className="whitespace-pre-line">{result.explanation.text}</p>}
