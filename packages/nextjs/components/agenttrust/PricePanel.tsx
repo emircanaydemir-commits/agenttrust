@@ -1,3 +1,4 @@
+import { RuleCheck } from "~~/components/agenttrust/RuleCheck";
 import { comparePrices, formatPriceDifference } from "~~/components/agenttrust/manual-presentation";
 import { MAX_TWAP_PREMIUM_BPS, PRICE_X6_DECIMALS } from "~~/lib/constants";
 import { formatBps, formatDecimal, formatUsdPerEth, formatUsdcPerEth } from "~~/lib/format";
@@ -85,6 +86,7 @@ export function PricePanel({ result, loading }: { result: AnalysisResult | null 
                 </div>
               ))}
             </dl>
+            <RuleCheck result={result} />
             {quote && (
               <p className="m-0 text-sm text-base-content/70">
                 Sepolia testnet pool prices can differ substantially from market prices.
