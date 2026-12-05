@@ -38,7 +38,7 @@ export function DecisionPanel({
           <span className={`badge ${proposed ? "badge-success" : "badge-error"}`}>{decision}</span>
         </div>
         <p className="m-0 font-medium">{summary}</p>
-        <p className="whitespace-pre-line">{result.explanation.text}</p>
+        {result.explanation.text.trim() !== summary && <p className="whitespace-pre-line">{result.explanation.text}</p>}
         {reasonCodes.length > 0 && (
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {reasonCodes.map(code => (
