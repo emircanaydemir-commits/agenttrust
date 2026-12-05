@@ -21,9 +21,9 @@ export const LIMITATIONS_HREF = "https://github.com/emircanaydemir-commits/agent
 export const hero = {
   eyebrow: "Ethereum Sepolia testnet",
   title: "Three agents review every trade.",
-  body: "AgentTrust checks a USDC → WETH swap with three agents, each with one clear rule. A trade is proposed only when the rule passes, and TradeVault enforces your limits on-chain.",
-  primaryCta: "Open app",
-  secondaryCta: "Set an agent policy",
+  body: "Market, Risk, and Cost review your USDC-to-WETH trade and explain their votes. Review and sign in Manual mode, or set on-chain limits for an agent in Autonomous mode.",
+  primaryCta: "Open Manual",
+  secondaryCta: "Explore Autonomous",
 } as const;
 
 export interface StoryStep {
@@ -37,27 +37,27 @@ export const story: readonly StoryStep[] = [
   {
     id: 1,
     title: "Set your conditions",
-    body: "Choose the amount, the highest price you accept, a risk profile and the slippage you allow. These are your rules, not the agents'.",
+    body: "Enter your USDC amount, maximum price per ETH, risk profile, and slippage limit.",
   },
   {
     id: 2,
-    title: "Three agents check the trade",
-    body: "Market, Risk and Cost each answer one question with yes, no or abstain, and show the numbers behind the answer.",
+    title: "See how the agents voted",
+    body: "Market, Risk, and Cost each vote yes, no, or abstain. Their reasons appear alongside their votes.",
   },
   {
     id: 3,
-    title: "A fixed rule decides",
-    body: "The votes go through a fixed rule, not a majority count. The result is either a proposed trade or no trade, with the reasons listed.",
+    title: "Review the decision",
+    body: "Risk and Cost must both say yes for a proposal. A Market warning needs your acknowledgment in Manual mode, and Autonomous mode requires Market to say yes.",
   },
   {
     id: 4,
     title: "TradeVault enforces your limits",
-    body: "For an autonomous agent, the TradeVault contract checks the per-trade limit, daily limit, max price, slippage and expiry on-chain. A trade outside them reverts.",
+    body: "In Autonomous mode, TradeVault checks the per-trade limit, daily limit, maximum price, slippage, and expiry on-chain. It rejects trades outside those limits.",
   },
   {
     id: 5,
-    title: "You stay in control",
-    body: "In Manual, nothing moves until you approve and sign. In Autonomous, you can revoke the agent's policy at any time.",
+    title: "Sign the trade or manage your policy",
+    body: "In Manual mode, you review the minimum amount you would receive before signing. In Autonomous mode, you can revoke the agent policy at any time.",
   },
 ];
 
@@ -121,13 +121,13 @@ export const guardrails: readonly GuardrailCopy[] = [
 export const modes = [
   {
     title: "Sign manually",
-    body: "Run an analysis, read each agent's reasons, then approve and sign the swap yourself.",
+    body: "Run an analysis, review the votes and minimum output, and decide whether to sign the swap.",
     cta: "Open Manual",
     href: APP_HREF,
   },
   {
     title: "Set a TradeVault policy",
-    body: "Give an agent a budget, a per-trade and daily limit, a max price and an expiry. Revoke it at any time.",
+    body: "Authorize an agent and set its budget, spending limits, maximum price, slippage, and expiry. You can revoke the policy at any time.",
     cta: "Open Autonomous",
     href: POLICY_HREF,
   },
