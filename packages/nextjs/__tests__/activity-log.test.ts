@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { explorerTxUrl, parseAutonomousLog, shouldUseFixture } from "~~/components/agenttrust/autonomous/ActivityLog";
+import {
+  activityLogEntryKey,
+  explorerTxUrl,
+  parseAutonomousLog,
+  shouldUseFixture,
+} from "~~/components/agenttrust/autonomous/ActivityLog";
 import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
 
 const HASH = `0x${"ab".repeat(32)}`;
@@ -47,5 +52,14 @@ describe("shouldUseFixture", () => {
     expect(shouldUseFixture("network-error")).toBe(true);
     expect(shouldUseFixture(500)).toBe(false);
     expect(shouldUseFixture(200)).toBe(false);
+  });
+});
+
+describe("activityLogEntryKey", () => {
+  it("gives distinct keys to same-second SUBMITTED and CONFIRMED entries from the same analysis", () => {
+    const base = { at: 1_800_000_000, analysisId: "analysis-1", requestId: HASH as `0x${string}` };
+    const submittedKey = activityLogEntryKey({ ...base, status: "SUBMITTED" }, 1);
+    const confirmedKey = activityLogEntryKey({ ...base, status: "CONFIRMED" }, 0);
+    expect(submittedKey).not.toBe(confirmedKey);
   });
 });
