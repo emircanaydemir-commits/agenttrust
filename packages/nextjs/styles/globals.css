@@ -95,7 +95,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+    border-color: var(--color-base-300, currentColor);
   }
 
   p {
@@ -122,6 +122,27 @@
 
 .btn {
   box-shadow: none;
+  font-weight: 600;
+}
+
+/* Fields stand apart from the card they sit on (thin border + a slightly different fill). */
+.input,
+.select,
+.textarea {
+  background-color: var(--color-base-200);
+  border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+
+/* Keyboard focus stays visible in both themes (purple on light, teal on dark). */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible,
+.toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .link {
