@@ -9,6 +9,7 @@ import { ActivityLog } from "~~/components/agenttrust/autonomous/ActivityLog";
 import { AgentIdentityBadge } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { AgentIdentityCard } from "~~/components/agenttrust/autonomous/AgentIdentityCard";
 import { AutonomousEmptyState } from "~~/components/agenttrust/autonomous/AutonomousEmptyState";
+import { BrowserAgentCard } from "~~/components/agenttrust/autonomous/BrowserAgentCard";
 import { GuardrailTest } from "~~/components/agenttrust/autonomous/GuardrailTest";
 import { type PolicyDraft, PolicyForm } from "~~/components/agenttrust/autonomous/PolicyForm";
 import { RunnerStatus } from "~~/components/agenttrust/autonomous/RunnerStatus";
@@ -274,6 +275,8 @@ export default function AutonomousPage() {
           );
         })}
       </ol>
+
+      <BrowserAgentCard vault={vault} />
 
       {!address ? (
         <AutonomousEmptyState />
