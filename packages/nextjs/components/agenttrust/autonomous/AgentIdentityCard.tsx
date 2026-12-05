@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { type Address, formatUnits } from "viem";
 import { sepolia } from "viem/chains";
+import { AgentIcon } from "~~/components/agenttrust/AgentIcon";
 import { identityCardVerificationDisplay } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { useAgentProfile } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
 import { useSepoliaEnsClient } from "~~/components/agenttrust/autonomous/useSepoliaEnsClient";
@@ -81,8 +82,11 @@ export function AgentIdentityCard({
     <section aria-label="Agent identity" className="card border border-base-300 bg-base-100">
       <div className="card-body gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="card-title">Agent identity</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <AgentIcon className="size-5" />
+            </div>
+            <h2 className="m-0 text-base font-semibold">Agent identity</h2>
             <span className="font-mono text-sm text-base-content/80">{profile.name}</span>
             {verification.kind === "badge" ? (
               <span className={`badge badge-sm ${verification.className}`}>{verification.label}</span>

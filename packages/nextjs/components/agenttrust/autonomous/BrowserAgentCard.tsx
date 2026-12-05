@@ -12,6 +12,7 @@ import {
   MinusCircleIcon,
   XCircleIcon,
 } from "@heroicons/react/24/outline";
+import { AgentIcon } from "~~/components/agenttrust/AgentIcon";
 import {
   type ActivityStatusBadge,
   activityStatusBadges,
@@ -74,7 +75,12 @@ export function BrowserAgentCard({
   return (
     <section aria-label="Run the agent in this browser" className="card border border-base-300 bg-base-100 shadow-sm">
       <div className="card-body gap-3 p-5">
-        <h2 className="card-title">Run the agent in this browser</h2>
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <AgentIcon className="size-5" />
+          </div>
+          <h2 className="m-0 text-base font-semibold">Run the agent in this browser</h2>
+        </div>
         <p className="m-0 text-sm">
           This agent&apos;s key is created and kept only in this browser. It never reaches our server. It holds a little
           test ETH for gas and can trade only inside your on-chain policy. Closing this tab stops the agent.
