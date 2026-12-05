@@ -218,7 +218,7 @@ export function approveButtonHint(input: {
     return "An agent policy is active. Revoke it below to set a new one.";
   }
   if (input.canSet) {
-    return 'Step 1 is confirmed. Click "2. Set agent policy" to sign — Reset is disabled while an approval is pending.';
+    return 'Values are locked after USDC approval. Click "2. Set agent policy" to sign them, or reload to start over.';
   }
   if (input.busy) {
     return "Waiting for your wallet transaction…";
@@ -242,4 +242,32 @@ export function approveButtonHint(input: {
 /** Returns true when Reset must be disabled (including after Step 1 USDC approval succeeds). */
 export function isResetBlocked(input: { canSet: boolean; busy: boolean; disabled: boolean }): boolean {
   return input.canSet || input.busy || input.disabled;
+}
+
+export interface PolicyFormControlState {
+  inputsLocked: boolean;
+  canSubmitSetPolicy: boolean;
+  resetDisabled: boolean;
+  lockReason: string | null;
+}
+
+/**
+ * Derives input/button lock states across the 2-step Approve -> Set flow.
+ * Once Step 1 USDC approval succeeds (`canSet: true`), all policy inputs and Reset are locked
+ * so visible fields can never diverge from the approved draft, while Step 2 remains enabled.
+ */
+export function policyFormControlState(input: {
+  disabled: boolean;
+  busy: boolean;
+  canSet: boolean;
+}): PolicyFormControlState {
+  const inputsLocked = input.disabled || input.busy || input.canSet;
+  return {
+    inputsLocked,
+    canSubmitSetPolicy: !input.disabled && !input.busy && input.canSet,
+    resetDisabled: isResetBlocked(input),
+    lockReason: input.canSet
+      ? 'Values are locked after USDC approval. Click "2. Set agent policy" to sign them, or reload to start over.'
+      : null,
+  };
 }

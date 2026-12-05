@@ -10,7 +10,7 @@ import {
   approveButtonHint,
   cleanAgentInput,
   defaultPolicyFormValues,
-  isResetBlocked,
+  policyFormControlState,
   policyFormLockNotice,
   validatePolicyFields,
 } from "~~/components/agenttrust/autonomous/policy-validation";
@@ -187,15 +187,16 @@ export function PolicyForm({
     onEdit();
   }
 
+  const controls = policyFormControlState({ canSet, busy: busy || submitting, disabled });
+
   function updateField<K extends keyof PolicyFormValues>(name: K, value: PolicyFormValues[K]) {
+    if (controls.inputsLocked) return;
     setValues(prev => ({ ...prev, [name]: value }));
     clearFormErrors();
   }
 
-  const resetBlocked = isResetBlocked({ canSet, busy: busy || submitting, disabled });
-
   function handleReset() {
-    if (resetBlocked) return;
+    if (controls.resetDisabled) return;
     seqRef.current += 1;
     setValues(defaultPolicyFormValues());
     setLiveResolution({ state: "idle" });
@@ -338,8 +339,11 @@ export function PolicyForm({
                 name="agent"
                 type="text"
                 value={values.agent}
+                disabled={controls.inputsLocked}
+                readOnly={canSet}
                 onChange={e => updateField("agent", e.target.value)}
                 onBlur={() => {
+                  if (controls.inputsLocked) return;
                   const trimmed = values.agent.trim();
                   if (trimmed !== values.agent) updateField("agent", trimmed);
                 }}
@@ -389,6 +393,8 @@ export function PolicyForm({
                       name={field.name}
                       type={field.type}
                       value={values[field.name]}
+                      disabled={controls.inputsLocked}
+                      readOnly={canSet}
                       onChange={e => updateField(field.name, e.target.value)}
                       placeholder={field.placeholder}
                       inputMode={field.type === "text" ? "decimal" : undefined}
@@ -428,7 +434,7 @@ export function PolicyForm({
             <button
               className="btn btn-ghost border border-base-300"
               type="button"
-              disabled={resetBlocked}
+              disabled={controls.resetDisabled}
               onClick={handleReset}
             >
               Reset
@@ -444,7 +450,7 @@ export function PolicyForm({
               <button
                 className={`btn flex-1 sm:min-w-44 sm:flex-none ${canSet ? "btn-primary" : "btn-outline"}`}
                 type="button"
-                disabled={!canSet}
+                disabled={!controls.canSubmitSetPolicy}
                 onClick={onSet}
               >
                 2. Set agent policy

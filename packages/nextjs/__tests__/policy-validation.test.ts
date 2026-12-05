@@ -6,6 +6,7 @@ import {
   cleanAgentInput,
   defaultPolicyFormValues,
   isResetBlocked,
+  policyFormControlState,
   policyFormLockNotice,
   validatePolicyFields,
 } from "~~/components/agenttrust/autonomous/policy-validation";
@@ -180,12 +181,30 @@ describe("T52 UX findings 1–3: lock notice, example placeholders, and disabled
     ).toBe("This name does not point to an address on Sepolia.");
   });
 
-  it("disables Reset after Step 1 approval so visible fields cannot diverge from the approved draft", () => {
+  it("locks all policy fields and Reset after Step 1 approval while keeping Set agent policy enabled", () => {
     const complete = { ...defaultPolicyFormValues(), agent: "agent.agenttrust-demo.eth", validUntil: FUTURE_ISO };
     expect(isResetBlocked({ canSet: false, busy: false, disabled: false })).toBe(false);
     expect(isResetBlocked({ canSet: true, busy: false, disabled: false })).toBe(true);
     expect(isResetBlocked({ canSet: false, busy: true, disabled: false })).toBe(true);
     expect(isResetBlocked({ canSet: false, busy: false, disabled: true })).toBe(true);
+
+    expect(policyFormControlState({ disabled: false, busy: false, canSet: false })).toEqual({
+      inputsLocked: false,
+      canSubmitSetPolicy: false,
+      resetDisabled: false,
+      lockReason: null,
+    });
+
+    const approvedState = policyFormControlState({ disabled: false, busy: false, canSet: true });
+    expect(approvedState.inputsLocked).toBe(true);
+    expect(approvedState.canSubmitSetPolicy).toBe(true);
+    expect(approvedState.resetDisabled).toBe(true);
+    expect(approvedState.lockReason).toMatch(/locked after USDC approval/i);
+
+    const busyAfterApproval = policyFormControlState({ disabled: false, busy: true, canSet: true });
+    expect(busyAfterApproval.inputsLocked).toBe(true);
+    expect(busyAfterApproval.canSubmitSetPolicy).toBe(false);
+    expect(busyAfterApproval.resetDisabled).toBe(true);
 
     const hint = approveButtonHint({
       policyActive: false,
@@ -194,7 +213,7 @@ describe("T52 UX findings 1–3: lock notice, example placeholders, and disabled
       resolvingEns: false,
       values: complete,
     });
-    expect(hint).toMatch(/Reset is disabled/i);
+    expect(hint).toMatch(/locked after USDC approval/i);
     expect(hint).toMatch(/2\. Set agent policy/);
   });
 });
