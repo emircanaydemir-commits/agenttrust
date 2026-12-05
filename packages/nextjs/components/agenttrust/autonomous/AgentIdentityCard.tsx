@@ -1,12 +1,24 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { formatUnits } from "viem";
+import { sepolia } from "viem/chains";
 import { verificationBadgeInfo } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { useAgentProfile } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
+import { useSepoliaEnsClient } from "~~/components/agenttrust/autonomous/useSepoliaEnsClient";
+import { USDC_DECIMALS } from "~~/lib/constants";
 import { type AgentIdentityStatus, hasAgentProfileData } from "~~/lib/ens/agent-identity";
+import { type ReportedTradeMatchStatus, verifyReportedTradeOnChain } from "~~/lib/ens/status-publisher";
+import { contracts } from "~~/utils/scaffold-eth/contract";
+
+function sepoliaTxUrl(txHash: `0x${string}`): string {
+  return `${sepolia.blockExplorers.default.url}/tx/${txHash}`;
+}
 
 /**
- * Displays ENSIP-26 profile metadata (`agent-context`, `agent-endpoint[web]`) and Sepolia ENS App
- * link for the active agent name. Never renders when no real ENS data exists (no sample data).
+ * Displays ENSIP-26 profile metadata (`agent-context`, `agent-endpoint[web]`), Sepolia ENS App
+ * link, and the agent's self-reported `agenttrust.status` verified against on-chain SwapExecuted
+ * logs. Never renders when no real ENS data exists (no sample data).
  */
 export function AgentIdentityCard({
   ensName,
@@ -15,13 +27,43 @@ export function AgentIdentityCard({
   ensName: string | null | undefined;
   verificationStatus?: AgentIdentityStatus | null;
 }) {
+  const sepoliaClient = useSepoliaEnsClient();
   const { profile } = useAgentProfile(ensName);
+  const reportedTx = profile?.status?.lastTx ?? null;
+  const sepoliaVault = contracts?.[sepolia.id]?.TradeVault?.address;
+
+  const [matchState, setMatchState] = useState<{
+    txHash: `0x${string}` | null;
+    status: ReportedTradeMatchStatus | "checking";
+  }>({ txHash: null, status: "checking" });
+
+  useEffect(() => {
+    if (!reportedTx || !sepoliaVault) {
+      setMatchState({ txHash: null, status: "checking" });
+      return;
+    }
+
+    let cancelled = false;
+    setMatchState({ txHash: reportedTx, status: "checking" });
+
+    void verifyReportedTradeOnChain(sepoliaClient, reportedTx, sepoliaVault).then(result => {
+      if (!cancelled) {
+        setMatchState({ txHash: reportedTx, status: result });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reportedTx, sepoliaClient, sepoliaVault]);
 
   if (!profile || !hasAgentProfileData(profile)) {
     return null;
   }
 
   const badge = verificationStatus ? verificationBadgeInfo(verificationStatus) : null;
+  const currentMatch =
+    reportedTx && matchState.txHash === reportedTx ? matchState.status : reportedTx ? "checking" : null;
 
   return (
     <section aria-label="Agent identity" className="card border border-base-300 bg-base-100">
@@ -55,6 +97,34 @@ export function AgentIdentityCard({
             >
               {profile.agentEndpointWeb}
             </a>
+          </div>
+        )}
+
+        {profile.status && (
+          <div className="rounded border border-base-300 p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                Last trade reported by the agent:{" "}
+                <a
+                  href={sepoliaTxUrl(profile.status.lastTx)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link font-mono text-xs"
+                >
+                  {`${profile.status.lastTx.slice(0, 10)}…${profile.status.lastTx.slice(-6)}`}
+                </a>
+                , {new Date(profile.status.at * 1000).toLocaleString()}
+              </span>
+              {currentMatch === "matches" && (
+                <span className="badge badge-sm badge-success">matches on-chain history</span>
+              )}
+              {currentMatch === "not_found" && <span className="badge badge-sm badge-warning">not found on-chain</span>}
+              {currentMatch === "checking" && <span className="badge badge-sm badge-ghost">checking on-chain…</span>}
+            </div>
+            <p className="m-0 mt-1 text-xs text-base-content/70 tabular-nums">
+              Reported spent today: {formatUnits(BigInt(profile.status.spentTodayUsdc6), USDC_DECIMALS)} USDC · Trades
+              in run: {profile.status.trades}
+            </p>
           </div>
         )}
       </div>

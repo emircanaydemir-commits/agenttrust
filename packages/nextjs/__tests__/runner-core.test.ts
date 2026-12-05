@@ -209,4 +209,29 @@ describe("runRound", () => {
     expect(log.at(-1)).toMatchObject({ status: "ERROR", txHash: TX });
     expect(JSON.stringify(log)).not.toContain("SECRET");
   });
+
+  it("publishes ENS status after CONFIRMED and never fails the trade if ENS write fails", async () => {
+    const warnings: string[] = [];
+    const publishStatus = vi.fn(async () => ({
+      status: "failed" as const,
+      errorName: "ContractFunctionExecutionError",
+    }));
+    const { d } = deps({
+      policyState: policy({ spentToday: 10_000_000n }),
+      publishStatus,
+      onWarning: msg => warnings.push(msg),
+    });
+
+    const res = await runRound(config, d, initialRunnerState);
+    expect(res.outcome).toBe("CONFIRMED");
+    expect(res.state).toMatchObject({ lastTradeAt: NOW, tradesThisRun: 1 });
+    expect(publishStatus).toHaveBeenCalledWith({
+      lastTx: TX,
+      at: NOW,
+      spentTodayUsdc6: "15000000",
+      trades: 1,
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("ContractFunctionExecutionError");
+  });
 });

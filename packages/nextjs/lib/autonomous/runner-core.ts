@@ -54,6 +54,15 @@ export interface RunnerDeps {
   send: (user: `0x${string}`, params: BuyParams) => Promise<`0x${string}`>;
   waitForReceipt: (hash: `0x${string}`) => Promise<ReceiptStatus>;
   appendLog: (entry: AutonomousLogEntry) => Promise<void>;
+  /** Optional ENS status publisher called after a CONFIRMED trade; errors never affect the trade outcome. */
+  publishStatus?: (status: {
+    lastTx: `0x${string}`;
+    at: number;
+    spentTodayUsdc6: string;
+    trades: number;
+  }) => Promise<{ status: "published" | "skipped" | "failed"; reason?: string; errorName?: string }>;
+  /** Optional safe warning sink (must never receive secrets or URLs). */
+  onWarning?: (message: string) => void;
 }
 
 export type RoundOutcome =
@@ -226,15 +235,37 @@ export async function runRound(config: RunnerConfig, deps: RunnerDeps, state: Ru
 
     const receipt = await deps.waitForReceipt(txHash);
     const confirmed = receipt === "success";
+    const confirmedAt = deps.now();
     await deps.appendLog({
       ...entry,
-      at: deps.now(),
+      at: confirmedAt,
       status: confirmed ? "CONFIRMED" : "REVERTED",
       txHash,
       message: confirmed
         ? "TradeVault executed the swap; WETH went to the user."
         : "The transaction reverted on-chain; no funds moved.",
     });
+    if (confirmed && deps.publishStatus) {
+      const today = BigInt(Math.floor(confirmedAt / SECONDS_PER_DAY));
+      const priorSpent = policy.spentDay === today ? policy.spentToday : 0n;
+      const spentTodayAfter = priorSpent + BigInt(params.amountIn);
+      try {
+        const pub = await deps.publishStatus({
+          lastTx: txHash,
+          at: confirmedAt,
+          spentTodayUsdc6: spentTodayAfter.toString(),
+          trades: traded.tradesThisRun,
+        });
+        if (pub.status === "failed") {
+          deps.onWarning?.(`ENS status update failed (${pub.errorName ?? "UnknownError"}); trade remains CONFIRMED.`);
+        } else if (pub.status === "skipped" && pub.reason && pub.reason !== "NO_ENS_NAME") {
+          deps.onWarning?.(`ENS status update skipped (${pub.reason}); trade remains CONFIRMED.`);
+        }
+      } catch (pubError) {
+        const errName = pubError instanceof Error ? pubError.name : "UnknownError";
+        deps.onWarning?.(`ENS status update failed (${errName}); trade remains CONFIRMED.`);
+      }
+    }
     return { outcome: confirmed ? "CONFIRMED" : "REVERTED", state: traded, stop: false };
   } catch (error) {
     const name = error instanceof Error ? error.name : "UnknownError";

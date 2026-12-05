@@ -33,6 +33,7 @@ import {
 } from "~~/lib/autonomous/runner-core";
 import { assertRunnerAgentEns } from "~~/lib/autonomous/runner-ens";
 import { extractContractErrorName } from "~~/lib/contract-errors";
+import { PERMISSIONED_RESOLVER_ABI, publishAgentStatus } from "~~/lib/ens/status-publisher";
 import { getServerEnv } from "~~/lib/env";
 import { getMarketDataProvider } from "~~/lib/market-data";
 import { nowUnixSeconds } from "~~/lib/time";
@@ -190,6 +191,41 @@ async function main() {
       return receipt.status;
     },
     appendLog: appendLogEntry,
+    onWarning: message => console.warn(`[runner] warning: ${message}`),
+    ...(env.RUNNER_AGENT_ENS && chainId === sepolia.id
+      ? {
+          publishStatus: async status => {
+            const res = await publishAgentStatus({
+              ensName: env.RUNNER_AGENT_ENS,
+              agentAddress: account.address,
+              payload: status,
+              client: {
+                getEnsResolver: ({ name }) => publicClient.getEnsResolver({ name }),
+                hasSetTextRole: async ({ resolver, resource, roleBitmap, account: acc }) =>
+                  publicClient.readContract({
+                    address: resolver,
+                    abi: PERMISSIONED_RESOLVER_ABI,
+                    functionName: "hasRoles",
+                    args: [resource, roleBitmap, acc],
+                  }),
+                setText: async ({ resolver, dnsName, key, value }) =>
+                  walletClient.writeContract({
+                    address: resolver,
+                    abi: PERMISSIONED_RESOLVER_ABI,
+                    functionName: "setText",
+                    args: [dnsName, key, value],
+                    account,
+                    chain,
+                  }),
+              },
+            });
+            if (res.status === "published") {
+              console.log(`[runner] ENS status published to ${env.RUNNER_AGENT_ENS} (${short(res.txHash)})`);
+            }
+            return res;
+          },
+        }
+      : {}),
   };
 
   console.log(
