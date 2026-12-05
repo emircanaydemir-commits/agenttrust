@@ -1,6 +1,6 @@
 "use client";
 
-import { CpuChipIcon } from "@heroicons/react/24/outline";
+import { AgentIcon } from "~~/components/agenttrust/AgentIcon";
 import { RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
 
 /**
@@ -15,7 +15,7 @@ export function AutonomousEmptyState() {
     >
       <div className="mx-auto flex max-w-md flex-col items-center gap-3">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-secondary-content">
-          <CpuChipIcon className="h-6 w-6" aria-hidden="true" />
+          <AgentIcon className="size-6" />
         </span>
         <h2 className="m-0 text-xl font-semibold">Connect your wallet to set up an agent</h2>
         <p className="m-0 text-base-content/80">
