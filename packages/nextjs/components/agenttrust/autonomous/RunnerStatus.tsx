@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { type Address, formatUnits, zeroAddress } from "viem";
 import { useAccount, useChainId } from "wagmi";
-import { CheckIcon, ClipboardDocumentIcon, CpuChipIcon } from "@heroicons/react/24/outline";
+import { CheckIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
+import { AgentIcon } from "~~/components/agenttrust/AgentIcon";
 import {
   resolveAgentBadgePresentation,
   verificationBadgeInfo,
@@ -209,7 +210,7 @@ export function RunnerStatus({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <CpuChipIcon className="h-5 w-5" aria-hidden="true" />
+              <AgentIcon className="size-5" />
             </div>
             <h2 className="m-0 text-base font-semibold">Runner status</h2>
           </div>
