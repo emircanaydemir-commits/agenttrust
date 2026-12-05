@@ -37,6 +37,14 @@ export const RISK_RANGE_LIMIT_BPS: Readonly<Record<RiskProfile, number>> = {
 /** Cost: NO if the quote is more than this far above the pool's 30-minute average price (TWAP). */
 export const MAX_TWAP_PREMIUM_BPS = 200;
 
+// ── TradeVault (Sepolia) ──────────────────────────────
+/**
+ * Block in which the autonomous-mode TradeVault (0x2EC3…Ec97) was deployed on Sepolia.
+ * Source: packages/foundry/broadcast (run-latest.json) of the deploy tx; deployedContracts.ts has no
+ * deployedOnBlock, so event scans must start here instead of block 0.
+ */
+export const TRADE_VAULT_DEPLOY_BLOCK = 12269649n;
+
 // ── Market data ───────────────────────────────────────
 export const MARKET_ASSET_ID = "ethereum";
 export const MARKET_VS_CURRENCY = "usd";
