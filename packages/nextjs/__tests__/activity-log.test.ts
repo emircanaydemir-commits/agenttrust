@@ -5,6 +5,11 @@ import {
   parseAutonomousLog,
   shouldUseFixture,
 } from "~~/components/agenttrust/autonomous/ActivityLog";
+import {
+  activityStatusBadges,
+  formatActivityMessage,
+  resolveActivityAgentRows,
+} from "~~/components/agenttrust/autonomous/activity-presentation";
 import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
 
 const HASH = `0x${"ab".repeat(32)}`;
@@ -61,5 +66,89 @@ describe("activityLogEntryKey", () => {
     const submittedKey = activityLogEntryKey({ ...base, status: "SUBMITTED" }, 1);
     const confirmedKey = activityLogEntryKey({ ...base, status: "CONFIRMED" }, 0);
     expect(submittedKey).not.toBe(confirmedKey);
+  });
+});
+
+describe("formatActivityMessage (B5 readability)", () => {
+  it("splits multi-line template explanations into summary, per-agent rows, and drops boilerplate", () => {
+    const raw = [
+      "No trade. Autonomous mode needs the Market agent's approval, and it did not approve.",
+      "Market: NO. 24h change +6.4% is outside [-5%, +5%].",
+      "Risk: YES. 5 USDC is within your 10 USDC per-trade limit.",
+      "Cost: YES. Slippage 0.20% is within your 0.50% cap.",
+      "Simulated data: market data or the quote comes from a local mock, not from a live source.",
+      "Demo only. This is not investment advice.",
+    ].join("\n");
+
+    const res = formatActivityMessage(raw);
+    expect(res.summary).toBe("No trade. Autonomous mode needs the Market agent's approval, and it did not approve.");
+    expect(res.agentLines).toEqual([
+      { agent: "Market", vote: "NO", reason: "24h change +6.4% is outside [-5%, +5%]." },
+      { agent: "Risk", vote: "YES", reason: "5 USDC is within your 10 USDC per-trade limit." },
+      { agent: "Cost", vote: "YES", reason: "Slippage 0.20% is within your 0.50% cap." },
+    ]);
+    expect(res.notes).toEqual([
+      "Simulated data: market data or the quote comes from a local mock, not from a live source.",
+    ]);
+  });
+
+  it("keeps short single-line runner messages intact with no fabricated agent lines", () => {
+    const res = formatActivityMessage("Bought 0.000105 WETH for 5 USDC through TradeVault.");
+    expect(res.summary).toBe("Bought 0.000105 WETH for 5 USDC through TradeVault.");
+    expect(res.agentLines).toEqual([]);
+    expect(res.notes).toEqual([]);
+  });
+});
+
+describe("activityStatusBadges (B5 duplicate badge fix)", () => {
+  it("deduplicates identical NO_TRADE decision and status into a single badge", () => {
+    expect(activityStatusBadges({ decision: "NO_TRADE", status: "NO_TRADE" })).toEqual([
+      { label: "NO_TRADE", tone: "NO_TRADE" },
+    ]);
+  });
+
+  it("shows distinct Decision and status badges when decision differs from status", () => {
+    expect(activityStatusBadges({ decision: "PROPOSED", status: "CONFIRMED" })).toEqual([
+      { label: "Decision: PROPOSED", tone: "outline" },
+      { label: "CONFIRMED", tone: "CONFIRMED" },
+    ]);
+  });
+
+  it("shows only status when decision is null", () => {
+    expect(activityStatusBadges({ decision: null, status: "ERROR" })).toEqual([{ label: "ERROR", tone: "ERROR" }]);
+  });
+});
+
+describe("resolveActivityAgentRows (authoritative e.votes)", () => {
+  it("keeps all three real votes when an LLM explanation only mentions one agent (partial)", () => {
+    const votes = { market: "NO", risk: "YES", cost: "ABSTAIN" } as const;
+    const parsed = formatActivityMessage("No trade.\nMarket: NO. 24h change +6.4% is outside [-5%, +5%].");
+    expect(resolveActivityAgentRows(votes, parsed.agentLines)).toEqual([
+      { agent: "Market", vote: "NO", reason: "24h change +6.4% is outside [-5%, +5%]." },
+      { agent: "Risk", vote: "YES", reason: "" },
+      { agent: "Cost", vote: "ABSTAIN", reason: "" },
+    ]);
+  });
+
+  it("keeps authoritative votes and drops contradicting prose when explanation conflicts with e.votes", () => {
+    const votes = { market: "NO", risk: "YES", cost: "NO" } as const;
+    const parsed = formatActivityMessage(
+      [
+        "No trade.",
+        "Market: YES. 24h change looks calm.",
+        "Risk: YES. Within daily cap.",
+        "Cost: YES. Slippage is fine.",
+      ].join("\n"),
+    );
+    expect(resolveActivityAgentRows(votes, parsed.agentLines)).toEqual([
+      { agent: "Market", vote: "NO", reason: "" },
+      { agent: "Risk", vote: "YES", reason: "Within daily cap." },
+      { agent: "Cost", vote: "NO", reason: "" },
+    ]);
+  });
+
+  it("never fabricates vote badges from prose when e.votes is null", () => {
+    const parsed = formatActivityMessage("Error.\nMarket: YES. Looks fine.");
+    expect(resolveActivityAgentRows(null, parsed.agentLines)).toEqual([]);
   });
 });
