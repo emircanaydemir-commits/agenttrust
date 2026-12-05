@@ -341,6 +341,7 @@ export default function AutonomousPage() {
             busy={busy}
             disabled={!ready || configured}
             canSet={Boolean(approval)}
+            statusMessage={message}
             onApprove={approve}
             onSet={setPolicy}
             onEdit={() => {
@@ -350,7 +351,7 @@ export default function AutonomousPage() {
             onError={text => setFeedback({ context, text, error: true })}
             onResolvedEnsName={setFormEnsName}
           />
-          {message && (
+          {configured && message && (
             <p
               role={message.error ? "alert" : "status"}
               className={`alert text-sm ${message.error ? "alert-error" : "alert-info"}`}
