@@ -219,7 +219,7 @@ yet seen a status write end to end.
 ## Known limitations
 
 Found in our own security review on Dec 5. The deployed TradeVault on Sepolia stays as it is for the
-hackathon; both fixes below need a contract change.
+hackathon; the fixes for 1 and 2 need a contract change.
 
 **1. Slippage is checked against the agent's own quote.**
 
@@ -241,6 +241,17 @@ hackathon; both fixes below need a contract change.
   warns about this before you approve or sign when you have an active agent policy
   ([`manual-approval.ts`](packages/nextjs/lib/manual-approval.ts)).
 - Planned fix: a separate autonomous budget counter in TradeVault, so Manual approvals no longer change it.
+
+**3. The browser agent's key is stored in plain text, and there is no full Content-Security-Policy.**
+
+- What it limits: every page is sent with `X-Frame-Options: DENY` and `frame-ancestors 'none'` (it cannot be
+  framed), `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`
+  ([`security-headers.ts`](packages/nextjs/lib/security-headers.ts)). The browser agent's key never leaves the
+  browser, and the agent can only trade inside your on-chain policy.
+- What it does not limit: the key sits in `localStorage` as plain text, and there is no full CSP (`script-src`,
+  `connect-src`), because it could break the wallet SDKs, RPC and market data calls. Any script that runs on
+  the page could read the key. **Testnet only: do not use the browser agent on mainnet.**
+- Planned fix: a full CSP tested against every wallet, and a key that is encrypted or kept in a wallet.
 
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan

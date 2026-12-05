@@ -1,3 +1,4 @@
+import { SECURITY_HEADERS } from "./lib/security-headers";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -5,6 +6,10 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   typescript: {
     ignoreBuildErrors: process.env.NEXT_PUBLIC_IGNORE_BUILD_ERROR === "true",
+  },
+  // Security headers on every route (lib/security-headers.ts).
+  async headers() {
+    return [{ source: "/:path*", headers: [...SECURITY_HEADERS] }];
   },
 };
 
@@ -16,6 +21,8 @@ if (isIpfs) {
   nextConfig.images = {
     unoptimized: true,
   };
+  // A static export has no server to send headers; the IPFS gateway decides them.
+  delete nextConfig.headers;
 }
 
-module.exports = nextConfig;
+export default nextConfig;
