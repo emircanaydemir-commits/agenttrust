@@ -40,7 +40,12 @@ function isRound(value: unknown): value is AutonomousLogEntry {
   if (!value || typeof value !== "object") return false;
   const entry = value as Partial<AutonomousLogEntry>;
   return (
+    typeof entry.at === "number" &&
     Number.isSafeInteger(entry.at) &&
+    entry.at >= 0 &&
+    entry.at <= 8_640_000_000_000 &&
+    Array.isArray(entry.reasonCodes) &&
+    entry.reasonCodes.every(code => typeof code === "string") &&
     typeof entry.message === "string" &&
     STATUSES.has(entry.status ?? "") &&
     (entry.decision === null || entry.decision === "PROPOSED" || entry.decision === "NO_TRADE") &&

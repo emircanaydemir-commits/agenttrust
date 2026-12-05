@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Address, type Hex, formatEther } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { useAccount, useBalance, useConfig, usePublicClient, useReadContract } from "wagmi";
-import { getAccount, sendTransaction } from "wagmi/actions";
+import { getAccount, sendTransaction, watchAccount } from "wagmi/actions";
 import {
   type BrowserAgentScope,
   browserAgentStorageKey,
@@ -135,13 +135,21 @@ function BrowserAgentControls({
       load();
     }
     window.addEventListener("storage", storageChanged);
+    const unwatch = watchAccount(config, {
+      onChange(account) {
+        if (account.address?.toLowerCase() === user.toLowerCase() && account.chainId === chain.id) return;
+        if (session.current) cancel(session.current);
+        setRunning(false);
+      },
+    });
     return () => {
       mounted.current = false;
       clearInterval(timer);
       window.removeEventListener("storage", storageChanged);
+      unwatch();
       if (session.current) cancel(session.current);
     };
-  }, [user, chain.id, storageKey]);
+  }, [user, chain.id, config, storageKey]);
 
   function currentWallet() {
     const connected = getAccount(config);

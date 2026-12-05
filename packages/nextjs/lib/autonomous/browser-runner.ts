@@ -261,8 +261,19 @@ export async function withdrawBrowserGas(network: BrowserNetwork, user: Address,
   if ((await publicClient.estimateGas({ account, to: user, value })) > gas) {
     throw new Error("The destination requires more gas than a standard wallet");
   }
+  const nonce = await publicClient.getTransactionCount({ address: account, blockTag: "pending" });
   if (!active()) throw new Error("Wallet changed");
-  const hash = await wallet.sendTransaction({ to: user, value, gas, gasPrice, type: "legacy" });
+  const serializedTransaction = await wallet.account.signTransaction({
+    to: user,
+    value,
+    gas,
+    gasPrice,
+    nonce,
+    chainId: network.chain.id,
+    type: "legacy",
+  });
+  if (!active()) throw new Error("Wallet changed");
+  const hash = await wallet.sendRawTransaction({ serializedTransaction });
   const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
   if (receipt.status !== "success" || (await publicClient.getBalance({ address: account })) !== 0n) {
     throw new Error("Withdrawal could not be confirmed in full");
