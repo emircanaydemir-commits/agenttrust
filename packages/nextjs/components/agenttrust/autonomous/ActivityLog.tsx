@@ -52,6 +52,14 @@ export function shouldUseFixture(status: number | "network-error"): boolean {
   return status === 404 || status === "network-error";
 }
 
+/** Unique React key per log row; includes status so same-second SUBMITTED/CONFIRMED pairs never collide. */
+export function activityLogEntryKey(
+  entry: Pick<AutonomousLogEntry, "at" | "status" | "analysisId" | "requestId">,
+  index: number,
+): string {
+  return `${entry.at}-${entry.status}-${entry.analysisId ?? entry.requestId ?? index}`;
+}
+
 const voteClasses = { YES: "badge-success", NO: "badge-error", ABSTAIN: "badge-warning" } as const;
 const statusClasses: Record<AutonomousLogStatus, string> = {
   CONFIRMED: "badge-success",
@@ -155,10 +163,7 @@ export function ActivityLog({ chainId = sepolia.id }: { chainId?: number }) {
             {entries.map((e, i) => {
               const link = simulated ? null : explorerTxUrl(chainId, e.txHash);
               return (
-                <li
-                  key={`${e.at}-${e.analysisId ?? e.requestId ?? i}`}
-                  className="rounded border border-base-300 p-3 text-sm"
-                >
+                <li key={activityLogEntryKey(e, i)} className="rounded border border-base-300 p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="tabular-nums text-base-content/70">{formatTime(e.at, now)}</span>
                     {e.votes ? (
