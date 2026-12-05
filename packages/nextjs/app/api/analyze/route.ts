@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { AnalyzeInputError, analyze, parseAnalyzeRequest } from "~~/lib/analysis/analyze";
 import { getServerEnv } from "~~/lib/env";
 import { getMarketDataProvider } from "~~/lib/market-data";
-import { getQuoteProvider } from "~~/lib/uniswap";
+import { getQuoteProvider, getTwapProvider } from "~~/lib/uniswap";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +29,7 @@ export async function POST(request: Request) {
     const result = await analyze(input, {
       marketData: getMarketDataProvider(),
       quotes: getQuoteProvider(),
+      twap: getTwapProvider() ?? undefined,
       chainId,
     });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });

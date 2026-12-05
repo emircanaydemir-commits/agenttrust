@@ -1,10 +1,12 @@
 import { getUniswapConfig } from "./config";
 import { createMockQuoteProvider } from "./mock";
 import { QuoteError, type QuoteProvider, type QuoteRoute, createUniswapQuoteProvider } from "./quote";
+import { type TwapProvider, createUniswapTwapProvider } from "./twap";
 import { createPublicClient, http } from "viem";
 import { getServerEnv } from "~~/lib/env";
 
 export * from "./quote";
+export * from "./twap";
 
 /**
  * Builds the quote route from env and checks it against the official addresses in config.ts.
@@ -83,4 +85,34 @@ export function getQuoteProvider(): QuoteProvider {
   const client = createPublicClient({ transport: http(env.RPC_URL, { timeout: 5_000, retryCount: 1 }) });
   provider = createUniswapQuoteProvider({ client, route });
   return provider;
+}
+
+let twapProvider: TwapProvider | null | undefined;
+
+/**
+ * Server side only. Singleton. Reads the average price of the same pool the quote route uses.
+ * USE_MOCKS=true -> null: the local chain has no Uniswap pool, so the Cost agent skips the check
+ * (nothing is simulated). A route config error yields a provider that always fails, so Cost votes NO.
+ */
+export function getTwapProvider(): TwapProvider | null {
+  if (twapProvider !== undefined) return twapProvider;
+  const env = getServerEnv();
+  if (env.USE_MOCKS) {
+    twapProvider = null;
+    return twapProvider;
+  }
+  try {
+    const route = resolveQuoteRoute(env);
+    const factory = hexAddress(getUniswapConfig(route.chainId)!.factory);
+    const client = createPublicClient({ transport: http(env.RPC_URL, { timeout: 5_000, retryCount: 1 }) });
+    twapProvider = createUniswapTwapProvider({
+      client: { readContract: args => client.readContract(args as Parameters<typeof client.readContract>[0]) },
+      route: { chainId: route.chainId, usdc: route.usdc, weth: route.weth, poolFee: route.poolFee, factory },
+    });
+  } catch (error) {
+    if (!(error instanceof QuoteError)) throw error;
+    console.error("[uniswap] TWAP route config error:", error.message);
+    twapProvider = { getTwap: () => Promise.reject(error) };
+  }
+  return twapProvider;
 }

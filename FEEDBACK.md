@@ -5,6 +5,14 @@ Add entries as they happen (date, what we tried, what went wrong, what would hav
 
 ## Entries
 
+### 2026-12-05 — Reading the pool's own TWAP from an app was easy, but needed two things we worked out ourselves (T45)
+- **What we tried:** A price guard for our Cost agent: compare the QuoterV2 quote with the 30-minute average of the same USDC/WETH pool, read with `IUniswapV3Pool.observe([1800, 0])` from a viem server adapter.
+- **What went wrong:**
+  - Turning the average tick into a human price off-chain took care: token order decides the direction (USDC is `token0` in our pool, so a higher tick means a cheaper ETH), and the two tokens have different decimals. We wrote and tested this conversion ourselves.
+  - We could not tell in advance whether a testnet pool keeps enough history. `observe` reverts with `OLD` when the window is longer than the stored observations, so we first had to read `slot0().observationCardinality` (900 on our pool) and try several windows by hand.
+- **What would have helped:** A short TypeScript/viem example for "pool TWAP as a price" that handles token order and decimals, and a note on how to check `observationCardinality` (and raise it with `increaseObservationCardinalityNext`) before relying on a window.
+- **What worked well:** No extra contract or oracle was needed. The same pool we quote and swap on gave us a manipulation-resistant reference price with two read calls (`factory.getPool`, `observe`).
+
 ### 2026-12-03 — The deployments feed has no testnet token addresses (T04)
 - **What we tried:** Finding QuoterV2, SwapRouter02, WETH and USDC for Sepolia, Base Sepolia and Unichain Sepolia using `developers.uniswap.org/deployments.json`.
 - **What went wrong:** The feed lists the protocol contracts but no WETH or USDC for testnets. WETH is only in the "Wrapped Native Token Addresses" table on each chain page. USDC is not on any Uniswap page, so we had to use Circle's docs. We then had to check, with `factory.getPool` and `liquidity()`, that the Circle USDC is the token the pools actually use.
