@@ -100,6 +100,7 @@ AgentTrust was designed, decided and verified by our team; AI coding assistants 
 AI tools per member: Emircan Aydemir and Enes Çeçen used Claude Code, Cuma Aksoy used Google Antigravity
 CLI (Gemini), Yılmaz Doğan used Codex (ChatGPT) and ImageGen (unused logo drafts before kickoff and a
 cover image draft after it).
+The shipped logo (`public/agenttrust.svg`) and favicon were drawn with Codex.
 
 ## Before the hackathon
 

@@ -6,8 +6,8 @@ import "~~/styles/globals.css";
 import { getMetadata } from "~~/utils/scaffold-eth/getMetadata";
 
 export const metadata = getMetadata({
-  title: "Scaffold-ETH 2 App",
-  description: "Built with 🏗 Scaffold-ETH 2",
+  title: "AgentTrust",
+  description: "AI agents propose, you approve, TradeVault enforces your limits on-chain (Uniswap v3, Sepolia).",
 });
 
 const ScaffoldEthApp = ({ children }: { children: React.ReactNode }) => {
