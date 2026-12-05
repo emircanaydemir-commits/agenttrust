@@ -1,4 +1,4 @@
-import { SubmitEvent, useState } from "react";
+import { SubmitEvent, useId, useState } from "react";
 import { formatUnits, parseUnits } from "viem";
 import { MAX_AMOUNT_IN_USDC6, MAX_SLIPPAGE_BPS, PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
 import type { UserConditions } from "~~/lib/types";
@@ -19,6 +19,7 @@ export function ConditionsForm({
   busy?: boolean;
 }) {
   const [error, setError] = useState("");
+  const formId = useId();
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,9 +60,13 @@ export function ConditionsForm({
       <div className="card-body gap-4 p-5">
         <h2 className="card-title">Trade conditions</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="form-control gap-1">
-            <span className="text-sm font-medium">Amount (USDC)</span>
+          <div className="form-control gap-1">
+            <label className="text-sm font-medium" htmlFor={`${formId}-amount`}>
+              Amount (USDC)
+            </label>
             <input
+              id={`${formId}-amount`}
+              aria-describedby={`${formId}-amount-help`}
               className="input input-bordered w-full"
               name="amount"
               inputMode="decimal"
@@ -69,10 +74,17 @@ export function ConditionsForm({
               required
               defaultValue={formatUnits(BigInt(initial.amountInUsdc6), USDC_DECIMALS)}
             />
-          </label>
-          <label className="form-control gap-1">
-            <span className="text-sm font-medium">Max price (USDC/ETH)</span>
+            <p id={`${formId}-amount-help`} className="m-0 text-xs text-base-content/75">
+              How much USDC you want to spend.
+            </p>
+          </div>
+          <div className="form-control gap-1">
+            <label className="text-sm font-medium" htmlFor={`${formId}-price`}>
+              Max price (USDC/ETH)
+            </label>
             <input
+              id={`${formId}-price`}
+              aria-describedby={`${formId}-price-help`}
               className="input input-bordered w-full"
               name="price"
               inputMode="decimal"
@@ -80,18 +92,36 @@ export function ConditionsForm({
               required
               defaultValue={formatUnits(BigInt(initial.maxUsdcPerEthX6), PRICE_X6_DECIMALS)}
             />
-          </label>
-          <label className="form-control gap-1">
-            <span className="text-sm font-medium">Risk profile</span>
-            <select className="select select-bordered w-full" name="risk" defaultValue={initial.riskProfile}>
+            <p id={`${formId}-price-help`} className="m-0 text-xs text-base-content/75">
+              The most you would pay for 1 ETH. If Uniswap's price is higher, the Cost agent says no.
+            </p>
+          </div>
+          <div className="form-control gap-1">
+            <label className="text-sm font-medium" htmlFor={`${formId}-risk`}>
+              Risk profile
+            </label>
+            <select
+              id={`${formId}-risk`}
+              aria-describedby={`${formId}-risk-help`}
+              className="select select-bordered w-full"
+              name="risk"
+              defaultValue={initial.riskProfile}
+            >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-          </label>
-          <label className="form-control gap-1">
-            <span className="text-sm font-medium">Max slippage (%)</span>
+            <p id={`${formId}-risk-help`} className="m-0 text-xs text-base-content/75">
+              How much price movement you accept.
+            </p>
+          </div>
+          <div className="form-control gap-1">
+            <label className="text-sm font-medium" htmlFor={`${formId}-slippage`}>
+              Max slippage (%)
+            </label>
             <input
+              id={`${formId}-slippage`}
+              aria-describedby={`${formId}-slippage-help`}
               className="input input-bordered w-full"
               name="slippage"
               inputMode="decimal"
@@ -99,7 +129,10 @@ export function ConditionsForm({
               required
               defaultValue={formatUnits(BigInt(initial.maxSlippageBps), 2)}
             />
-          </label>
+            <p id={`${formId}-slippage-help`} className="m-0 text-xs text-base-content/75">
+              How far the final price may move while your trade is processed.
+            </p>
+          </div>
         </div>
         {error && (
           <p role="alert" className="text-sm text-error">
