@@ -93,7 +93,7 @@ export function ConditionsForm({
               defaultValue={formatUnits(BigInt(initial.maxUsdcPerEthX6), PRICE_X6_DECIMALS)}
             />
             <p id={`${formId}-price-help`} className="m-0 text-xs text-base-content/75">
-              The most you would pay for 1 ETH. If Uniswap's price is higher, the Cost agent says no.
+              The most you would pay for 1 ETH. If Uniswap&apos;s price is higher, the Cost agent says no.
             </p>
           </div>
           <div className="form-control gap-1">
