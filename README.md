@@ -153,6 +153,11 @@ Where the Uniswap integration lives (links pinned to a commit):
 - [`quote.ts` L117–L131](https://github.com/emircanaydemir-commits/agenttrust/blob/3664db0205d9dedf0dc8fb50aa64f63b21182afb/packages/nextjs/lib/uniswap/quote.ts#L117-L131):
   the QuoterV2 quote, `quoteExactInputSingle` called with `eth_call` (viem `simulateContract`) on the same route
   as the swap (USDC → WETH, fee 500, `sqrtPriceLimitX96 = 0`).
+- [`twap.ts` L146–L171](https://github.com/emircanaydemir-commits/agenttrust/blob/7111989f816b035e216a47d628b4b4b6a29ef60c/packages/nextjs/lib/uniswap/twap.ts#L146-L171) and [`cost.ts` L84–L130](https://github.com/emircanaydemir-commits/agenttrust/blob/7111989f816b035e216a47d628b4b4b6a29ef60c/packages/nextjs/lib/agents/cost.ts#L84-L130):
+  the average-price guard. The Cost agent reads the 30-minute average of the same pool from its on-chain
+  oracle (`IUniswapV3Pool.observe`, pool found with `factory.getPool`) and votes NO when the QuoterV2 quote
+  is more than 2% above it, or when the average cannot be read. This catches a pool price that was pushed
+  up for a moment, even if it is still under the user's price limit.
 
 ## Team
 Emircan Aydemir · Enes Çeçen · Cuma Aksoy · Yılmaz Doğan

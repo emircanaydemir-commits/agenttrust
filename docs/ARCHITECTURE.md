@@ -175,6 +175,7 @@ agenttrust/
 │     │  ├─ uniswap/
 │     │  │  ├─ config.ts                      # Ağ, token, havuz, quoter, router adresleri
 │     │  │  ├─ quote.ts                       # QuoterV2 ile teklif
+│     │  │  ├─ twap.ts                        # Havuzun 30 dk ortalama fiyatı (pool.observe)
 │     │  │  └─ mock.ts
 │     │  ├─ agents/
 │     │  │  ├─ market.ts
@@ -502,8 +503,9 @@ abstract contract SwapRouter02Adapter {
 3. Paralel:
    a. marketData.getSnapshot()        → MarketSnapshot | hata
    b. uniswap.getQuote(amountIn)      → Quote | hata
+   c. uniswap.getTwap()               → PoolTwap | hata   (yerel mock zincirde yok; kontrol atlanır)
 4. Ajanları çalıştır (her biri saf fonksiyon, hata atmaz, gerekirse ABSTAIN döner):
-   market(snapshot) · risk(snapshot, riskProfile) · cost(quote, conditions, now)
+   market(snapshot) · risk(snapshot, riskProfile) · cost(quote, conditions, now, twap)
 5. dataIssues = veri ve teklif kontrollerinden çıkan gerekçe kodları
    (MARKET_DATA_UNAVAILABLE, STALE_MARKET_DATA, QUOTE_UNAVAILABLE, STALE_QUOTE, INVALID_DATA)
    engine.decide(agents, { mode, dataIssues })
@@ -539,9 +541,11 @@ Her ajan **saf fonksiyondur**: aynı girdiye her zaman aynı çıktıyı verir, 
 |---|---|---|---|
 | **market** | `MarketSnapshot` | `change24hBps` | `-500 ≤ x ≤ 500` → `YES`; dışında → `NO`; veri yok/eski → `ABSTAIN` |
 | **risk** | `MarketSnapshot`, `riskProfile` | `range24hBps = ceil((high - low) * 10000 / low)` | `≤ limit` → `YES`; `> limit` → `NO`; `low ≤ 0` veya `high < low` veya eski veri → `NO` (`INVALID_DATA` / `STALE_MARKET_DATA`) |
-| **cost** | `Quote`, `UserConditions`, `now` | `quotedUsdcPerEthX6`, `priceFloor`, `userApproved` | Teklif geçerli **ve** `quotedUsdcPerEthX6 ≤ maxUsdcPerEthX6` **ve** `quoteOut ≥ priceFloor` → `YES`; aksi → `NO`; teklif yok/eski → `NO` |
+| **cost** | `Quote`, `UserConditions`, `now`, `PoolTwap` | `quotedUsdcPerEthX6`, `priceFloor`, `userApproved`, `twapPremiumBps` | Teklif geçerli **ve** `quotedUsdcPerEthX6 ≤ maxUsdcPerEthX6` **ve** `quoteOut ≥ priceFloor` **ve** teklif, havuzun 30 dk ortalamasının en fazla `MAX_TWAP_PREMIUM_BPS` (200) üstünde → `YES`; aksi → `NO`; teklif yok/eski → `NO`; ortalama okunamadı/geçersiz/eski → `NO` |
 
 Risk limitleri: `low = 500`, `medium = 1000`, `high = 2000` BPS.
+
+**Ortalama fiyat koruması (TWAP), 5 Ara 2026:** `lib/uniswap/twap.ts`, teklif ve takasla **aynı** havuzun (USDC/WETH, fee 500) zincir üstü oracle'ını okur: `IUniswapV3Pool.observe([1800, 0])`. Havuz adresi resmi factory'den `getPool` ile bulunur. Ortalama tick, `OracleLibrary.consult` gibi aşağı yuvarlanır ve `1.0001^tick` ile USDC/ETH fiyatına çevrilir. Amaç: havuz fiyatı kısa süreliğine yukarı itilmişse (ince likidite, manipülasyon) kullanıcının fiyat sınırının altında kalsa bile teklif onaylanmasın. Kontrol tek yönlüdür: alıcı için ortalamanın **altındaki** teklif sorun değildir. Ortalama okunamazsa Cost `NO` der (kontrol edilmemiş teklif önerilmez). Yerel mock zincirde havuz olmadığı için sağlayıcı verilmez ve kontrol atlanır; hiçbir ortalama simüle edilmez. Bu kontrol sunucu tarafındadır; zincirdeki son savunma hâlâ TradeVault'un `effectiveMinOut` kuralıdır.
 
 > **Veri geçerliliği tek yerde:** `analyze.ts` veri ve teklif kontrollerinin sonucunu `dataIssues` olarak toplar; kararı yalnızca `engine.decide` verir. Ajan oyları olumlu olsa bile `dataIssues` doluysa sonuç `NO_TRADE` olur.
 
