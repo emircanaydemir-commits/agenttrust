@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { type Address, zeroAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
 import { CheckCircleIcon, ShieldExclamationIcon } from "@heroicons/react/24/outline";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
 import {
+  type GuardrailRow as Row,
+  guardrailContextKey,
+  guardrailRunReducer,
+  initialRunState,
+} from "~~/lib/guardrails/run-state";
+import {
   type GuardrailPolicy,
-  type Scenario,
   type ScenarioResult,
   allowedTradeAmount,
   buildScenarios,
@@ -20,12 +25,6 @@ import { nowUnixSeconds } from "~~/lib/time";
 import { getUniswapConfig } from "~~/lib/uniswap/config";
 import { type QuoteClient, createUniswapQuoteProvider } from "~~/lib/uniswap/quote";
 import type { AllowedChainIds } from "~~/utils/scaffold-eth";
-
-type Row = {
-  scenario: Scenario;
-  state: "pending" | "running" | "skipped" | "done";
-  result?: ScenarioResult;
-};
 
 type PolicyTuple = readonly [Address, bigint, bigint, bigint, number, bigint];
 
@@ -57,10 +56,6 @@ export function GuardrailTest() {
     chainId,
   });
 
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [running, setRunning] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const busy = useRef(false);
   const [now, setNow] = useState(nowUnixSeconds());
   useEffect(() => {
     const timer = setInterval(() => setNow(nowUnixSeconds()), 5_000);
@@ -71,12 +66,22 @@ export function GuardrailTest() {
   const active = Boolean(policy && isPolicyActive(policy, now));
   const ready = Boolean(address && vault && client);
 
+  // Results belong to the wallet, chain and policy that started the run (T44b).
+  const contextKey = guardrailContextKey({ account: address, chainId, policy, active });
+  const [run, dispatch] = useReducer(guardrailRunReducer, contextKey, initialRunState);
+  if (run.key !== contextKey) {
+    // Context changed: clear during render so old rows are never painted under the new wallet.
+    dispatch({ type: "context", key: contextKey });
+  }
+  const { rows, running, failed } = run;
+  const lastRunId = useRef(0);
+
   async function runTest() {
-    if (busy.current || !address || !vault || !client) return;
-    busy.current = true;
-    setRunning(true);
-    setFailed(false);
-    setRows(null);
+    if (running || !address || !vault || !client) return;
+    const runId = ++lastRunId.current;
+    const key = contextKey;
+    const setRows = (next: Row[]) => dispatch({ type: "rows", runId, key, rows: next });
+    dispatch({ type: "start", runId, key });
     try {
       const [fresh, spentToday, spentDay, block] = await Promise.all([
         client.readContract({ address: vault.address, abi: vault.abi, functionName: "policies", args: [address] }),
@@ -147,10 +152,9 @@ export function GuardrailTest() {
       }
     } catch {
       // Never show the raw error: it can contain the RPC URL.
-      setFailed(true);
+      dispatch({ type: "fail", runId, key });
     } finally {
-      busy.current = false;
-      setRunning(false);
+      dispatch({ type: "finish", runId, key });
     }
   }
 
