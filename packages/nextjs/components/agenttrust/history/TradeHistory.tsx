@@ -24,6 +24,9 @@ export function TradeHistory() {
   const { switchChain, isPending: isSwitching } = useSwitchChain();
   const onSepolia = chain?.id === sepolia.id;
 
+  // The hook is marked deprecated because getLogs can overload an RPC on busy chains. Our use is bounded:
+  // one contract, one indexed user, Sepolia only, starting at the TradeVault deploy block. An indexer is out of scope.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   const { data, error, isLoading, isFetchingNewEvent } = useScaffoldEventHistory({
     contractName: "TradeVault",
     eventName: "SwapExecuted",
