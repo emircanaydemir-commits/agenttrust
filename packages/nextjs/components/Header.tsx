@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { hardhat } from "viem/chains";
-import { Bars3Icon, CpuChipIcon, HandRaisedIcon } from "@heroicons/react/24/outline";
+import { Bars3Icon, ClockIcon, CpuChipIcon, HandRaisedIcon } from "@heroicons/react/24/outline";
 import { FaucetButton, RainbowKitCustomConnectButton } from "~~/components/scaffold-eth";
 import { useOutsideClick, useTargetNetwork } from "~~/hooks/scaffold-eth";
 
@@ -16,7 +16,8 @@ type HeaderMenuLink = {
 };
 
 // AgentTrust has two modes: manual (the user signs each trade) and autonomous (an agent trades
-// within an on-chain policy). The Scaffold-ETH debug page stays reachable at /debug but is not in the menu.
+// within an on-chain policy), plus History (the wallet's TradeVault trades read from Sepolia).
+// The Scaffold-ETH debug page stays reachable at /debug but is not in the menu.
 export const menuLinks: HeaderMenuLink[] = [
   {
     label: "Manual",
@@ -27,6 +28,11 @@ export const menuLinks: HeaderMenuLink[] = [
     label: "Autonomous",
     href: "/autonomous",
     icon: <CpuChipIcon className="h-4 w-4" />,
+  },
+  {
+    label: "History",
+    href: "/history",
+    icon: <ClockIcon className="h-4 w-4" />,
   },
 ];
 

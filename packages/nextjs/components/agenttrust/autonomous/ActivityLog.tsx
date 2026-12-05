@@ -6,6 +6,7 @@ import { sepolia } from "viem/chains";
 import { z } from "zod";
 import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
 import { USDC_DECIMALS } from "~~/lib/constants";
+import { explorerTxUrl } from "~~/lib/explorer";
 import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
 
@@ -41,12 +42,8 @@ export function parseAutonomousLog(body: unknown): AutonomousLogEntry[] | null {
   return [...(parsed.data.entries as AutonomousLogEntry[])].sort((a, b) => b.at - a.at);
 }
 
-/** Sepolia Etherscan link for a real tx hash; null for other chains or malformed hashes. */
-export function explorerTxUrl(chainId: number, txHash: string | null): string | null {
-  if (!txHash || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) return null;
-  if (chainId !== sepolia.id) return null;
-  return `${sepolia.blockExplorers.default.url}/tx/${txHash}`;
-}
+/** Re-exported from lib/explorer so ActivityLog and the History page share one link rule. */
+export { explorerTxUrl };
 
 export type LogSource = "api" | "simulated";
 
