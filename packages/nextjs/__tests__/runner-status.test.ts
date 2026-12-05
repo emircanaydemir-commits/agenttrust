@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type PolicyTuple, deriveRunnerStatus, formatDuration } from "~~/components/agenttrust/autonomous/RunnerStatus";
+import { resolveAgentBadgePresentation } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
+import {
+  type PolicyTuple,
+  browserAgentRunningBadge,
+  deriveRunnerStatus,
+  formatDuration,
+  policyStatusBadge,
+} from "~~/components/agenttrust/autonomous/RunnerStatus";
 
 const AGENT = "0x00000000000000000000000000000000000a9e17" as const;
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
@@ -55,5 +62,75 @@ describe("formatDuration", () => {
     expect(formatDuration(3 * 3600 + 12 * 60)).toBe("3h 12m");
     expect(formatDuration(2 * 86_400 + 3 * 3600)).toBe("2d 3h");
     expect(formatDuration(-5)).toBe("0s");
+  });
+});
+
+describe("policyStatusBadge & browserAgentRunningBadge (T52)", () => {
+  it("maps all four policy states to clear labels and never claims Running", () => {
+    expect(policyStatusBadge("active")).toEqual({ label: "Active", className: "badge-success" });
+    expect(policyStatusBadge("none")).toEqual({ label: "Not yet active", className: "badge-ghost" });
+    expect(policyStatusBadge("expired")).toEqual({ label: "Expired", className: "badge-warning" });
+    expect(policyStatusBadge("paused")).toEqual({ label: "Paused", className: "badge-warning" });
+  });
+
+  it("shows Browser agent running badge only when the browser agent is actively running", () => {
+    expect(browserAgentRunningBadge(false)).toBeNull();
+    expect(browserAgentRunningBadge(true)).toEqual({
+      label: "Browser agent running",
+      className: "badge-primary",
+    });
+  });
+});
+
+describe("resolveAgentBadgePresentation (T52 finding 4: browser agent label)", () => {
+  const BROWSER_AGENT = "0x000000000000000000000000000000000000b071" as const;
+  const OTHER_AGENT = "0x0000000000000000000000000000000000000999" as const;
+  const mismatchIdentity = {
+    name: "agent.agenttrust-demo.eth",
+    resolvedAddress: AGENT,
+    status: "mismatch" as const,
+  };
+  const verifiedIdentity = {
+    name: "agent.agenttrust-demo.eth",
+    resolvedAddress: AGENT,
+    status: "verified" as const,
+  };
+
+  it("shows neutral 'Browser agent · no ENS name' instead of 'Name mismatch' for this browser's agent", () => {
+    expect(
+      resolveAgentBadgePresentation({
+        agent: BROWSER_AGENT,
+        identity: mismatchIdentity,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "browser-agent", label: "Browser agent · no ENS name" });
+
+    expect(
+      resolveAgentBadgePresentation({
+        agent: BROWSER_AGENT,
+        identity: null,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "browser-agent", label: "Browser agent · no ENS name" });
+  });
+
+  it("keeps 'Name mismatch' warning when the policy points to another non-browser address", () => {
+    expect(
+      resolveAgentBadgePresentation({
+        agent: OTHER_AGENT,
+        identity: mismatchIdentity,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "ens", name: "agent.agenttrust-demo.eth", status: "mismatch" });
+  });
+
+  it("keeps 'Verified' when the policy agent matches the verified ENS identity", () => {
+    expect(
+      resolveAgentBadgePresentation({
+        agent: AGENT,
+        identity: verifiedIdentity,
+        browserAgentAddress: BROWSER_AGENT,
+      }),
+    ).toEqual({ kind: "ens", name: "agent.agenttrust-demo.eth", status: "verified" });
   });
 });

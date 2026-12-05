@@ -159,3 +159,115 @@ export function validatePolicyFields(input: PolicyNumericInputs, nowUnixS: numbe
     },
   };
 }
+
+export interface PolicyFormValues extends PolicyNumericInputs {
+  agent: string;
+}
+
+/** Default form inputs restored by the Reset button (local UI state only; never touches onchain state). */
+export const POLICY_FORM_DEFAULTS: Readonly<PolicyFormValues> = {
+  agent: "",
+  budget: "100",
+  maxTrade: "10",
+  daily: "25",
+  price: "50000",
+  slippage: "0.5",
+  validUntil: "",
+};
+
+/** Returns a fresh mutable copy of the default PolicyForm values. */
+export function defaultPolicyFormValues(): PolicyFormValues {
+  return { ...POLICY_FORM_DEFAULTS };
+}
+
+/** Clear "e.g. ..." placeholders so empty inputs never look pre-filled with real values (T52 #2). */
+export const POLICY_FIELD_PLACEHOLDERS: Readonly<Record<Exclude<PolicyFieldName, "validUntil">, string>> = {
+  agent: "e.g. 0x… or agent.xxx.eth",
+  budget: "e.g. 100",
+  maxTrade: "e.g. 10",
+  daily: "e.g. 25",
+  price: "e.g. 50000",
+  slippage: "e.g. 0.5",
+};
+
+const REQUIRED_FIELD_LABELS: readonly { key: keyof PolicyFormValues; label: string }[] = [
+  { key: "agent", label: "Agent address or ENS name" },
+  { key: "budget", label: "Total USDC allowance" },
+  { key: "maxTrade", label: "Per-trade limit" },
+  { key: "daily", label: "Daily limit" },
+  { key: "price", label: "Maximum price" },
+  { key: "slippage", label: "Maximum slippage" },
+  { key: "validUntil", label: "Expires" },
+];
+
+/** Banner text shown when the form is locked because a policy is already active (T52 #1). */
+export function policyFormLockNotice(policyActive: boolean): string | null {
+  return policyActive ? "An agent policy is active. Revoke it below to set a new one." : null;
+}
+
+/** Short reason displayed below "1. Approve USDC" whenever the button cannot be submitted yet (T52 #3). */
+export function approveButtonHint(input: {
+  policyActive: boolean;
+  canSet: boolean;
+  busy: boolean;
+  resolvingEns: boolean;
+  ensError?: string | null;
+  values: PolicyFormValues;
+}): string | null {
+  if (input.policyActive) {
+    return "An agent policy is active. Revoke it below to set a new one.";
+  }
+  if (input.canSet) {
+    return 'Values are locked after USDC approval. Click "2. Set agent policy" to sign them, or reload to start over.';
+  }
+  if (input.busy) {
+    return "Waiting for your wallet transaction…";
+  }
+  if (input.resolvingEns) {
+    return "Resolving ENS name on Sepolia…";
+  }
+  if (input.ensError) {
+    return input.ensError;
+  }
+  const missing = REQUIRED_FIELD_LABELS.filter(f => !input.values[f.key].trim()).map(f => f.label);
+  if (missing.length === REQUIRED_FIELD_LABELS.length) {
+    return "Fill in all fields to continue.";
+  }
+  if (missing.length > 0) {
+    return `Missing: ${missing.join(", ")}.`;
+  }
+  return null;
+}
+
+/** Returns true when Reset must be disabled (including after Step 1 USDC approval succeeds). */
+export function isResetBlocked(input: { canSet: boolean; busy: boolean; disabled: boolean }): boolean {
+  return input.canSet || input.busy || input.disabled;
+}
+
+export interface PolicyFormControlState {
+  inputsLocked: boolean;
+  canSubmitSetPolicy: boolean;
+  resetDisabled: boolean;
+  lockReason: string | null;
+}
+
+/**
+ * Derives input/button lock states across the 2-step Approve -> Set flow.
+ * Once Step 1 USDC approval succeeds (`canSet: true`), all policy inputs and Reset are locked
+ * so visible fields can never diverge from the approved draft, while Step 2 remains enabled.
+ */
+export function policyFormControlState(input: {
+  disabled: boolean;
+  busy: boolean;
+  canSet: boolean;
+}): PolicyFormControlState {
+  const inputsLocked = input.disabled || input.busy || input.canSet;
+  return {
+    inputsLocked,
+    canSubmitSetPolicy: !input.disabled && !input.busy && input.canSet,
+    resetDisabled: isResetBlocked(input),
+    lockReason: input.canSet
+      ? 'Values are locked after USDC approval. Click "2. Set agent policy" to sign them, or reload to start over.'
+      : null,
+  };
+}

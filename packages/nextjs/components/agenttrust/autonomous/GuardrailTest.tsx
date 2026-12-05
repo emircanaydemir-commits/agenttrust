@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import { type Address, zeroAddress } from "viem";
 import { useAccount, useChainId, usePublicClient } from "wagmi";
-import { CheckCircleIcon, ShieldExclamationIcon } from "@heroicons/react/24/outline";
+import { CheckCircleIcon, ShieldCheckIcon, ShieldExclamationIcon } from "@heroicons/react/24/outline";
 import { useDeployedContractInfo, useScaffoldReadContract } from "~~/hooks/scaffold-eth";
 import {
   type GuardrailRow as Row,
@@ -161,75 +161,90 @@ export function GuardrailTest() {
   const finished = rows && rows.length > 0 && !running;
 
   return (
-    <section aria-label="Test my guardrails" className="rounded border border-base-300 bg-base-100 p-4">
-      <h2 className="m-0 font-semibold">Test my guardrails</h2>
-      <p className="mt-1 text-sm">
-        We simulate these trades against TradeVault on Sepolia. Nothing is sent and nothing is spent.
-      </p>
+    <section aria-label="Test my guardrails" className="card border border-base-300 bg-base-100 shadow-sm">
+      <div className="card-body gap-3 p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <ShieldCheckIcon className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="m-0 text-base font-semibold">Test my guardrails</h2>
+            <p className="m-0 mt-0.5 text-xs text-base-content/70">
+              We simulate these trades against TradeVault on Sepolia. Nothing is sent and nothing is spent.
+            </p>
+          </div>
+        </div>
 
-      {!address ? (
-        <p className="text-sm">Connect your wallet to test your guardrails.</p>
-      ) : !active || (rows && rows.length === 0) ? (
-        <p className="text-sm">Set an agent policy first to test it.</p>
-      ) : null}
+        {!address ? (
+          <p className="m-0 text-sm text-base-content/70">Connect your wallet to test your guardrails.</p>
+        ) : !active || (rows && rows.length === 0) ? (
+          <p className="m-0 text-sm text-base-content/70">Set an agent policy first to test it.</p>
+        ) : null}
 
-      <button
-        type="button"
-        className="btn btn-primary btn-sm"
-        disabled={!ready || !active || running}
-        onClick={runTest}
-      >
-        {running && <span className="loading loading-spinner loading-xs" />}
-        {running ? "Testing..." : "Test my guardrails"}
-      </button>
+        <div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={!ready || !active || running}
+            onClick={runTest}
+          >
+            {running && <span className="loading loading-spinner loading-xs" />}
+            {running ? "Testing..." : "Test my guardrails"}
+          </button>
+        </div>
 
-      {failed && (
-        <p role="alert" className="alert alert-error mt-3">
-          Could not run the test on Sepolia. Try again.
-        </p>
-      )}
+        {failed && (
+          <p role="alert" className="alert alert-error m-0 py-2 text-sm">
+            Could not run the test on Sepolia. Try again.
+          </p>
+        )}
 
-      {rows && rows.length > 0 && (
-        <ul className="m-0 mt-4 flex list-none flex-col gap-3 p-0">
-          {rows.map(({ scenario, state, result }) => (
-            <li key={scenario.id} className="rounded border border-base-300 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{scenario.title}</span>
-                <ResultBadge state={state} result={result} />
-              </div>
-              {state === "skipped" && <p className="mb-0 mt-1 text-sm text-base-content/70">{scenario.skip}</p>}
-              {result && (
-                <p className="mb-0 mt-1 break-words text-sm">
-                  {result.errorName && <code className="mr-2">{result.errorName}</code>}
-                  {result.reason}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+        {rows && rows.length > 0 && (
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {rows.map(({ scenario, state, result }) => (
+              <li key={scenario.id} className="rounded-lg border border-base-300 bg-base-200/30 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-medium">{scenario.title}</span>
+                  <ResultBadge state={state} result={result} />
+                </div>
+                {state === "skipped" && <p className="mb-0 mt-1 text-xs text-base-content/70">{scenario.skip}</p>}
+                {result && (
+                  <p className="mb-0 mt-1 break-words text-xs text-base-content/80">
+                    {result.errorName && (
+                      <code className="mr-1.5 rounded bg-error/10 px-1.5 py-0.5 font-mono text-error">
+                        {result.errorName}
+                      </code>
+                    )}
+                    {result.reason}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
 
-      {finished && (
-        <p role="status" className="mb-0 mt-4 font-semibold">
-          {summarize(
-            rows.map(r => ({
-              expect: r.scenario.expect,
-              status: r.state === "done" && r.result ? r.result.status : "skipped",
-            })),
-          )}
-        </p>
-      )}
+        {finished && (
+          <p role="status" className="m-0 text-sm font-semibold">
+            {summarize(
+              rows.map(r => ({
+                expect: r.scenario.expect,
+                status: r.state === "done" && r.result ? r.result.status : "skipped",
+              })),
+            )}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
 
 function ResultBadge({ state, result }: { state: Row["state"]; result?: ScenarioResult }) {
-  if (state === "pending") return <span className="badge badge-ghost">Waiting</span>;
+  if (state === "pending") return <span className="badge badge-sm badge-ghost rounded-full">Waiting</span>;
   if (state === "running") return <span className="loading loading-spinner loading-sm" aria-label="Simulating" />;
-  if (state === "skipped") return <span className="badge badge-ghost">Skipped</span>;
+  if (state === "skipped") return <span className="badge badge-sm badge-ghost rounded-full">Skipped</span>;
   if (result?.status === "blocked") {
     return (
-      <span className="badge badge-error gap-1">
+      <span className="badge badge-sm badge-error gap-1 rounded-full">
         <ShieldExclamationIcon className="h-4 w-4" aria-hidden="true" />
         Blocked by TradeVault
       </span>
@@ -237,11 +252,11 @@ function ResultBadge({ state, result }: { state: Row["state"]; result?: Scenario
   }
   if (result?.status === "allowed") {
     return (
-      <span className="badge badge-success gap-1">
+      <span className="badge badge-sm badge-success gap-1 rounded-full">
         <CheckCircleIcon className="h-4 w-4" aria-hidden="true" />
         Allowed
       </span>
     );
   }
-  return <span className="badge badge-warning">Unexpected</span>;
+  return <span className="badge badge-sm badge-warning rounded-full">Unexpected</span>;
 }

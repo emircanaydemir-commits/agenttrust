@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
+import { type Address, erc20Abi, formatUnits, parseAbi, zeroAddress } from "viem";
 import { hardhat, sepolia } from "viem/chains";
 import { useAccount, useChainId, useConfig, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { getAccount } from "wagmi/actions";
@@ -46,6 +46,8 @@ export default function AutonomousPage() {
   const [busy, setBusy] = useState(false);
   const [formEnsName, setFormEnsName] = useState<string | null>(null);
   const [savedEnsName, setSavedEnsName] = useState<string | null>(null);
+  const [browserAgentAddress, setBrowserAgentAddress] = useState<Address | null>(null);
+  const [browserAgentRunning, setBrowserAgentRunning] = useState(false);
   const configuredEnsName = useConfiguredAgentEns();
   const running = useRef(false);
 
@@ -249,148 +251,197 @@ export default function AutonomousPage() {
     });
   }
 
+  const stepStrip = (
+    <ol aria-label="Autonomous policy steps" className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-3">
+      {AUTONOMOUS_STEPS.map((step, index) => {
+        const current = activeStep === index + 1;
+        return (
+          <li
+            key={step}
+            aria-current={current ? "step" : undefined}
+            className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm sm:items-center ${
+              current
+                ? "border-primary bg-primary font-semibold text-primary-content shadow-sm"
+                : "border-base-300 bg-base-100"
+            }`}
+          >
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                current ? "bg-primary-content/20 text-primary-content" : "bg-primary/10 text-primary"
+              }`}
+            >
+              {index + 1}
+            </span>
+            <span>{step}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">Autonomous policy</h1>
-        <p className="mt-2 text-base-content/70">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="m-0 text-3xl font-bold tracking-tight">Autonomous policy</h1>
+        <p className="m-0 text-sm text-base-content/70 sm:text-base">
           Set the USDC budget and limits TradeVault enforces whenever your agent trades for you.
         </p>
       </header>
 
-      <ol aria-label="Autonomous policy steps" className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-3">
-        {AUTONOMOUS_STEPS.map((step, index) => {
-          const current = activeStep === index + 1;
-          return (
-            <li
-              key={step}
-              aria-current={current ? "step" : undefined}
-              className={`flex items-start gap-2 rounded-lg border p-2.5 text-sm sm:items-center sm:p-3 ${
-                current ? "border-primary bg-primary text-primary-content font-semibold" : "border-base-300 bg-base-100"
-              }`}
-            >
-              <span className="shrink-0 font-semibold">{index + 1}</span>
-              <span>{step}</span>
-            </li>
-          );
-        })}
-      </ol>
-
-      <BrowserAgentCard vault={vault} />
-
       {!address ? (
-        <AutonomousEmptyState />
-      ) : (
         <>
-          {!vault && (
-            <p role="alert" className="alert alert-warning text-sm">
-              TradeVault is unavailable on this network. Switch to Ethereum Sepolia to manage an agent policy.
+          {stepStrip}
+          <AutonomousEmptyState />
+        </>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Left wide column: 3-step strip + Define your policy */}
+          <div className="flex flex-col gap-5 lg:col-span-7">
+            {stepStrip}
+
+            {!vault && (
+              <p role="alert" className="alert alert-warning m-0 text-sm">
+                TradeVault is unavailable on this network. Switch to Ethereum Sepolia to manage an agent policy.
+              </p>
+            )}
+            {vault && readError && (
+              <p role="alert" className="alert alert-error m-0 text-sm">
+                Policy could not be read on this deployment.
+              </p>
+            )}
+
+            <PolicyForm
+              busy={busy}
+              disabled={!ready || configured}
+              policyActive={configured}
+              canSet={Boolean(approval)}
+              statusMessage={message}
+              onApprove={approve}
+              onSet={setPolicy}
+              onEdit={() => {
+                setApproved(null);
+                setFeedback(null);
+              }}
+              onError={text => setFeedback({ context, text, error: true })}
+              onResolvedEnsName={setFormEnsName}
+            />
+
+            <p className="m-0 text-xs text-base-content/70" role="note">
+              Manual USDC approvals share this allowance and can change the autonomous budget.
             </p>
-          )}
-          {vault && readError && (
-            <p role="alert" className="alert alert-error text-sm">
-              Policy could not be read on this deployment.
-            </p>
-          )}
-          {policy && (
-            <section aria-label="Onchain policy" className="card border border-base-300 bg-base-100">
-              <div className="card-body gap-3 p-5">
-                <h2 className="card-title text-lg">Onchain policy</h2>
-                {configured ? (
-                  <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-base-content/70">Agent</dt>
-                      <dd className="m-0">
-                        <AgentIdentityBadge agent={policy[0]} identity={policyAgentIdentity} />
+
+            {configured && message && (
+              <p
+                role={message.error ? "alert" : "status"}
+                className={`alert m-0 text-sm ${message.error ? "alert-error" : "alert-info"}`}
+              >
+                {message.text}
+              </p>
+            )}
+
+            {policy && configured && (
+              <section aria-label="Onchain policy" className="card border border-base-300 bg-base-100 shadow-sm">
+                <div className="card-body gap-3 p-5">
+                  <h2 className="m-0 text-base font-semibold">Onchain policy</h2>
+                  <dl className="m-0 grid gap-3 break-words text-sm sm:grid-cols-2">
+                    <div className="rounded-lg border border-base-300 bg-base-200/30 p-3 sm:col-span-2">
+                      <dt className="text-xs text-base-content/70">Agent</dt>
+                      <dd className="m-0 mt-1">
+                        <AgentIdentityBadge
+                          agent={policy[0]}
+                          identity={policyAgentIdentity}
+                          browserAgentAddress={browserAgentAddress}
+                        />
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-base-content/70">Per trade</dt>
-                      <dd className="m-0 font-medium tabular-nums">{formatUnits(policy[1], USDC_DECIMALS)} USDC</dd>
+                    <div className="rounded-lg border border-base-300 bg-base-200/30 p-3">
+                      <dt className="text-xs text-base-content/70">Per trade</dt>
+                      <dd className="m-0 mt-0.5 font-medium tabular-nums">
+                        {formatUnits(policy[1], USDC_DECIMALS)} USDC
+                      </dd>
                     </div>
-                    <div>
-                      <dt className="text-base-content/70">Daily limit</dt>
-                      <dd className="m-0 font-medium tabular-nums">{formatUnits(policy[2], USDC_DECIMALS)} USDC</dd>
+                    <div className="rounded-lg border border-base-300 bg-base-200/30 p-3">
+                      <dt className="text-xs text-base-content/70">Daily limit</dt>
+                      <dd className="m-0 mt-0.5 font-medium tabular-nums">
+                        {formatUnits(policy[2], USDC_DECIMALS)} USDC
+                      </dd>
                     </div>
-                    <div>
-                      <dt className="text-base-content/70">Maximum price</dt>
-                      <dd className="m-0 font-medium tabular-nums">
+                    <div className="rounded-lg border border-base-300 bg-base-200/30 p-3">
+                      <dt className="text-xs text-base-content/70">Maximum price</dt>
+                      <dd className="m-0 mt-0.5 font-medium tabular-nums">
                         {formatUnits(policy[3], PRICE_X6_DECIMALS)} USDC/ETH
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-base-content/70">Maximum slippage</dt>
-                      <dd className="m-0 font-medium tabular-nums">{formatUnits(BigInt(policy[4]), 2)}%</dd>
+                    <div className="rounded-lg border border-base-300 bg-base-200/30 p-3">
+                      <dt className="text-xs text-base-content/70">Maximum slippage</dt>
+                      <dd className="m-0 mt-0.5 font-medium tabular-nums">{formatUnits(BigInt(policy[4]), 2)}%</dd>
                     </div>
-                    <div>
-                      <dt className="text-base-content/70">Expiry (local time)</dt>
-                      <dd className="m-0 font-medium tabular-nums">
+                    <div className="rounded-lg border border-base-300 bg-base-200/30 p-3 sm:col-span-2">
+                      <dt className="text-xs text-base-content/70">Expiry (local time)</dt>
+                      <dd className="m-0 mt-0.5 font-medium tabular-nums">
                         {new Date(Number(policy[5]) * 1000).toLocaleString()}
                       </dd>
                     </div>
                   </dl>
-                ) : (
-                  <p className="m-0 text-sm text-base-content/70">No agent policy configured yet.</p>
-                )}
-              </div>
-            </section>
-          )}
-          <RunnerStatus candidateEnsName={candidateEnsName} />
-          <GuardrailTest />
-          <p className="m-0 text-xs text-base-content/70" role="note">
-            Manual USDC approvals share this allowance and can change the autonomous budget.
-          </p>
-          <PolicyForm
-            busy={busy}
-            disabled={!ready || configured}
-            canSet={Boolean(approval)}
-            statusMessage={message}
-            onApprove={approve}
-            onSet={setPolicy}
-            onEdit={() => {
-              setApproved(null);
-              setFeedback(null);
-            }}
-            onError={text => setFeedback({ context, text, error: true })}
-            onResolvedEnsName={setFormEnsName}
-          />
-          {configured && message && (
-            <p
-              role={message.error ? "alert" : "status"}
-              className={`alert text-sm ${message.error ? "alert-error" : "alert-info"}`}
-            >
-              {message.text}
-            </p>
-          )}
-          {configured && (
-            <section aria-label="Revoke agent policy" className="card border border-base-300 bg-base-100">
-              <div className="card-body gap-2 p-5">
-                <div>
-                  <button
-                    className="btn btn-error btn-outline"
-                    type="button"
-                    disabled={!ready || !configured || busy}
-                    onClick={revoke}
-                  >
-                    Revoke agent
-                  </button>
                 </div>
-                <p className="m-0 text-sm text-base-content/70">
-                  Revoking the policy removes agent authority. The token allowance remains with TradeVault.
-                </p>
-              </div>
-            </section>
-          )}
-        </>
+              </section>
+            )}
+          </div>
+
+          {/* Right narrow column: Runner status + Test my guardrails */}
+          <div className="flex flex-col gap-5 lg:col-span-5">
+            <RunnerStatus
+              candidateEnsName={candidateEnsName}
+              browserAgentRunning={browserAgentRunning}
+              browserAgentAddress={browserAgentAddress}
+              approvedAllowanceUsdc6={approval?.draft.budget ?? null}
+            />
+            <GuardrailTest />
+          </div>
+        </div>
       )}
 
-      <AgentIdentityCard
-        ensName={activeEnsName}
-        verificationStatus={activeVerificationStatus}
-        agentAddress={configured && policy ? policy[0] : null}
-        userAddress={address}
-      />
-      <ActivityLog chainId={chainId} />
+      {/* Full-width sections below the two columns */}
+      <div className="flex flex-col gap-5">
+        <AgentIdentityCard
+          ensName={activeEnsName}
+          verificationStatus={activeVerificationStatus}
+          agentAddress={configured && policy ? policy[0] : null}
+          userAddress={address}
+        />
+        <BrowserAgentCard
+          vault={vault}
+          onRunningChange={setBrowserAgentRunning}
+          onAgentChange={setBrowserAgentAddress}
+        />
+        <ActivityLog chainId={chainId} />
+        {address && configured && (
+          <section
+            id="revoke-agent-policy"
+            aria-label="Revoke agent policy"
+            className="card border border-base-300 bg-base-100 shadow-sm"
+          >
+            <div className="card-body gap-2 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="m-0 text-base font-semibold">Revoke agent policy</h2>
+                  <p className="m-0 mt-0.5 text-sm text-base-content/70">
+                    Revoking the policy removes agent authority. The token allowance remains with TradeVault.
+                  </p>
+                </div>
+                <button
+                  className="btn btn-error btn-outline btn-sm"
+                  type="button"
+                  disabled={!ready || !configured || busy}
+                  onClick={revoke}
+                >
+                  Revoke agent
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
