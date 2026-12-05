@@ -31,6 +31,7 @@ import {
   initialRunnerState,
   runRound,
 } from "~~/lib/autonomous/runner-core";
+import { assertRunnerAgentEns } from "~~/lib/autonomous/runner-ens";
 import { extractContractErrorName } from "~~/lib/contract-errors";
 import { getServerEnv } from "~~/lib/env";
 import { getMarketDataProvider } from "~~/lib/market-data";
@@ -92,6 +93,21 @@ async function main() {
   const transport = http(env.USE_MOCKS ? "http://127.0.0.1:8545" : env.RPC_URL, { timeout: 15_000, retryCount: 1 });
   const publicClient = createPublicClient({ chain, transport });
   const walletClient = createWalletClient({ chain, transport, account });
+
+  if (env.RUNNER_AGENT_ENS) {
+    const ensClient =
+      chainId === sepolia.id
+        ? publicClient
+        : createPublicClient({ chain: sepolia, transport: http(env.RPC_URL, { timeout: 15_000, retryCount: 1 }) });
+    try {
+      const ensCheck = await assertRunnerAgentEns(ensClient, env.RUNNER_AGENT_ENS, account.address);
+      if (ensCheck.checked) {
+        console.log(`[runner] ENS verified: ${ensCheck.name} -> ${short(ensCheck.address)}`);
+      }
+    } catch (error) {
+      fail(error instanceof Error ? error.message : "ENS name does not match the agent wallet");
+    }
+  }
   const abi = vault.abi as typeof deployedContracts extends Record<number, { TradeVault: { abi: infer A } }>
     ? A
     : never;
