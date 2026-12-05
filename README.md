@@ -20,6 +20,7 @@ Built for ETHGlobal **Agentic Markets** (From Scratch track). Testnet only, no r
 2. The decision engine requires Risk and Cost approval. In manual mode, a Market `NO` or `ABSTAIN` requires explicit acknowledgment. Missing, stale, or invalid data prevents a proposal.
 3. In manual mode, the user reviews the exact quote and minimum output, approves USDC as needed, and signs the swap. TradeVault enforces the minimum output and deadline.
 4. Autonomous mode uses a separate onchain policy with an authorized agent, expiry, per-trade and daily spending limits, and price and slippage caps. It also requires a Market `YES` vote. The user can revoke the policy to remove future agent authority. This mode requires a deployment that supports agent policies.
+5. On `/autonomous`, **Test my guardrails** simulates trades that break each policy limit, plus one trade inside the limits, against TradeVault with `eth_call`. It shows the contract's real answer (for example `PolicyLimitExceeded`), and nothing is sent, signed or spent.
 
 ## Run locally
 
