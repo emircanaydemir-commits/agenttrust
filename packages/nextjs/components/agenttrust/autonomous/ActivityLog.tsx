@@ -20,6 +20,7 @@ import {
 } from "~~/components/agenttrust/autonomous/activity-presentation";
 import type { AutonomousLogEntry, AutonomousLogStatus } from "~~/lib/autonomous/types";
 import { USDC_DECIMALS } from "~~/lib/constants";
+import { readableReasons } from "~~/lib/explain/reason-label";
 import { explorerTxUrl } from "~~/lib/explorer";
 import { autonomousLogFixture } from "~~/lib/mock/autonomous-log-fixtures";
 import { nowUnixSeconds } from "~~/lib/time";
@@ -295,9 +296,9 @@ export function ActivityLog({ chainId = sepolia.id }: { chainId?: number }) {
                       </p>
                     ))}
 
-                    {e.reasonCodes.length > 0 && (
-                      <p className="m-0 mt-2 font-mono text-xs text-base-content/60">
-                        Reasons: {e.reasonCodes.join(", ")}
+                    {readableReasons(e.reasonCodes).length > 0 && (
+                      <p className="m-0 mt-2 break-words text-xs text-base-content/70">
+                        Reason: {readableReasons(e.reasonCodes).join(" ")}
                       </p>
                     )}
 

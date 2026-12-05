@@ -1,6 +1,7 @@
 import { type Chain, formatUnits } from "viem";
 import { TransactionReference } from "~~/components/agenttrust/TxStatus";
 import { PRICE_X6_DECIMALS, USDC_DECIMALS } from "~~/lib/constants";
+import { readableReasons } from "~~/lib/explain/reason-label";
 import type { AnalysisResult, TradeResult } from "~~/lib/types";
 
 const names = { market: "Market", risk: "Risk", cost: "Cost" };
@@ -50,14 +51,12 @@ export function DecisionReceipt({
             </li>
           ))}
         </ul>
-        {decision.reasonCodes.length > 0 && (
+        {readableReasons(decision.reasonCodes).length > 0 && (
           <div>
-            <p className="m-0 mb-2 text-sm text-base-content/70">Reason codes</p>
-            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-              {decision.reasonCodes.map(code => (
-                <li key={code} className="badge badge-outline">
-                  <code>{code}</code>
-                </li>
+            <p className="m-0 mb-2 text-sm text-base-content/70">Reasons</p>
+            <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
+              {readableReasons(decision.reasonCodes).map(text => (
+                <li key={text}>{text}</li>
               ))}
             </ul>
           </div>
