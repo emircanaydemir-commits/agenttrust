@@ -4,7 +4,7 @@ const productionHost = (
   process.env.NEXT_PUBLIC_PRODUCTION_URL?.trim() || process.env.VERCEL_PROJECT_PRODUCTION_URL
 )?.replace(/^https?:\/\//i, "");
 const baseUrl = productionHost ? `https://${productionHost}` : `http://localhost:${process.env.PORT || 3000}`;
-const titleTemplate = "%s | Scaffold-ETH 2";
+const titleTemplate = "%s | AgentTrust";
 
 export const getMetadata = ({
   title,
