@@ -382,7 +382,7 @@ export default function AutonomousPage() {
 
           {/* Right narrow column: Runner status + Test my guardrails */}
           <div className="flex flex-col gap-5 lg:col-span-5">
-            <RunnerStatus candidateEnsName={candidateEnsName} />
+            <RunnerStatus candidateEnsName={candidateEnsName} approvedAllowanceUsdc6={approval?.draft.budget ?? null} />
             <GuardrailTest />
           </div>
         </div>

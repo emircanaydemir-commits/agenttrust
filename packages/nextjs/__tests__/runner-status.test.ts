@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type PolicyTuple, deriveRunnerStatus, formatDuration } from "~~/components/agenttrust/autonomous/RunnerStatus";
+import {
+  type PolicyTuple,
+  browserAgentRunningBadge,
+  deriveRunnerStatus,
+  formatDuration,
+  policyStatusBadge,
+} from "~~/components/agenttrust/autonomous/RunnerStatus";
 
 const AGENT = "0x00000000000000000000000000000000000a9e17" as const;
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
@@ -55,5 +61,22 @@ describe("formatDuration", () => {
     expect(formatDuration(3 * 3600 + 12 * 60)).toBe("3h 12m");
     expect(formatDuration(2 * 86_400 + 3 * 3600)).toBe("2d 3h");
     expect(formatDuration(-5)).toBe("0s");
+  });
+});
+
+describe("policyStatusBadge & browserAgentRunningBadge (T52)", () => {
+  it("maps all four policy states to clear labels and never claims Running", () => {
+    expect(policyStatusBadge("active")).toEqual({ label: "Active", className: "badge-success" });
+    expect(policyStatusBadge("none")).toEqual({ label: "Not yet active", className: "badge-ghost" });
+    expect(policyStatusBadge("expired")).toEqual({ label: "Expired", className: "badge-warning" });
+    expect(policyStatusBadge("paused")).toEqual({ label: "Paused", className: "badge-warning" });
+  });
+
+  it("shows Browser agent running badge only when the browser agent is actively running", () => {
+    expect(browserAgentRunningBadge(false)).toBeNull();
+    expect(browserAgentRunningBadge(true)).toEqual({
+      label: "Browser agent running",
+      className: "badge-primary",
+    });
   });
 });
