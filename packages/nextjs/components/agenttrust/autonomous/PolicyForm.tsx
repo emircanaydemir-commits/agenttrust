@@ -10,6 +10,7 @@ import {
   approveButtonHint,
   cleanAgentInput,
   defaultPolicyFormValues,
+  isResetBlocked,
   policyFormLockNotice,
   validatePolicyFields,
 } from "~~/components/agenttrust/autonomous/policy-validation";
@@ -191,7 +192,10 @@ export function PolicyForm({
     clearFormErrors();
   }
 
+  const resetBlocked = isResetBlocked({ canSet, busy: busy || submitting, disabled });
+
   function handleReset() {
+    if (resetBlocked) return;
     seqRef.current += 1;
     setValues(defaultPolicyFormValues());
     setLiveResolution({ state: "idle" });
@@ -421,7 +425,12 @@ export function PolicyForm({
 
         <div className="flex flex-col gap-2 border-t border-base-300 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <button className="btn btn-ghost border border-base-300" type="button" onClick={handleReset}>
+            <button
+              className="btn btn-ghost border border-base-300"
+              type="button"
+              disabled={resetBlocked}
+              onClick={handleReset}
+            >
               Reset
             </button>
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">

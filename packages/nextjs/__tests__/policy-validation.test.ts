@@ -5,6 +5,7 @@ import {
   approveButtonHint,
   cleanAgentInput,
   defaultPolicyFormValues,
+  isResetBlocked,
   policyFormLockNotice,
   validatePolicyFields,
 } from "~~/components/agenttrust/autonomous/policy-validation";
@@ -177,5 +178,23 @@ describe("T52 UX findings 1–3: lock notice, example placeholders, and disabled
         values: complete,
       }),
     ).toBe("This name does not point to an address on Sepolia.");
+  });
+
+  it("disables Reset after Step 1 approval so visible fields cannot diverge from the approved draft", () => {
+    const complete = { ...defaultPolicyFormValues(), agent: "agent.agenttrust-demo.eth", validUntil: FUTURE_ISO };
+    expect(isResetBlocked({ canSet: false, busy: false, disabled: false })).toBe(false);
+    expect(isResetBlocked({ canSet: true, busy: false, disabled: false })).toBe(true);
+    expect(isResetBlocked({ canSet: false, busy: true, disabled: false })).toBe(true);
+    expect(isResetBlocked({ canSet: false, busy: false, disabled: true })).toBe(true);
+
+    const hint = approveButtonHint({
+      policyActive: false,
+      canSet: true,
+      busy: false,
+      resolvingEns: false,
+      values: complete,
+    });
+    expect(hint).toMatch(/Reset is disabled/i);
+    expect(hint).toMatch(/2\. Set agent policy/);
   });
 });

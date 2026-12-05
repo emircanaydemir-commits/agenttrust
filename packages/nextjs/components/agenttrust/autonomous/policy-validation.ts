@@ -218,7 +218,7 @@ export function approveButtonHint(input: {
     return "An agent policy is active. Revoke it below to set a new one.";
   }
   if (input.canSet) {
-    return 'Step 1 is confirmed. Click "2. Set agent policy" to finish.';
+    return 'Step 1 is confirmed. Click "2. Set agent policy" to sign — Reset is disabled while an approval is pending.';
   }
   if (input.busy) {
     return "Waiting for your wallet transaction…";
@@ -237,4 +237,9 @@ export function approveButtonHint(input: {
     return `Missing: ${missing.join(", ")}.`;
   }
   return null;
+}
+
+/** Returns true when Reset must be disabled (including after Step 1 USDC approval succeeds). */
+export function isResetBlocked(input: { canSet: boolean; busy: boolean; disabled: boolean }): boolean {
+  return input.canSet || input.busy || input.disabled;
 }
