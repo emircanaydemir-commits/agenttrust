@@ -7,6 +7,7 @@ import { computeMinOuts } from "~~/lib/pricing/math";
 import type { AnalyzeRequest, MarketSnapshot, Quote } from "~~/lib/types";
 import { createMockQuoteProvider } from "~~/lib/uniswap/mock";
 import { QuoteError, type QuoteProvider } from "~~/lib/uniswap/quote";
+import type { TwapProvider } from "~~/lib/uniswap/twap";
 
 const NOW = 1_796_330_000;
 const LOCAL = 31337;
@@ -226,5 +227,47 @@ describe("quoteIssue", () => {
     const q = await base();
     expect(quoteIssue(q, NOW, { ...expected, amountInUsdc6: "5000000" })).toBe("INVALID_DATA");
     expect(quoteIssue({ ...q, quotedAtUnixSeconds: NOW + 10 }, NOW, expected)).toBe("INVALID_DATA");
+  });
+});
+
+describe("analyze: Uniswap pool average price (TWAP)", () => {
+  // The mock quote is 1,600 USDC/ETH.
+  const twapAt = (twapUsdcPerEthX6: string): TwapProvider => ({
+    getTwap: async () => ({
+      pool: "0x3289680dD4d6C10bb19b899729cda5eEF58AEfF1",
+      windowSeconds: 1800,
+      averageTick: 0,
+      twapUsdcPerEthX6,
+      observedAtUnixSeconds: NOW,
+    }),
+  });
+  const costOf = (result: Awaited<ReturnType<typeof analyze>>) => result.agents[2];
+
+  it("skips the check when no TWAP provider is configured", async () => {
+    const result = await analyze(request(), deps());
+    expect(costOf(result).metrics).not.toHaveProperty("twapUsdcPerEthX6");
+    expect(result.decision.decision).toBe("PROPOSED");
+  });
+
+  it("PROPOSED when the quote is close to the average, with the average in the explanation", async () => {
+    const result = await analyze(request(), deps({ twap: twapAt("1590000000") }));
+    expect(result.decision.decision).toBe("PROPOSED");
+    expect(costOf(result).metrics).toMatchObject({ twapUsdcPerEthX6: "1590000000", twapPremiumBps: 62 });
+    expect(result.explanation.text).toContain("Uniswap 30-minute average: 1,590 USDC/ETH");
+  });
+
+  it("NO_TRADE with COST_VETO when the quote is far above the average", async () => {
+    const result = await analyze(request(), deps({ twap: twapAt("1500000000") }));
+    expect(result.decision).toMatchObject({ decision: "NO_TRADE", reasonCodes: ["COST_VETO"] });
+    expect(costOf(result)).toMatchObject({ vote: "NO", reasonCode: "COST_VETO" });
+    expect(result.buyParams).toBeNull();
+  });
+
+  it("NO_TRADE when the average cannot be read: an unchecked quote is never proposed", async () => {
+    const failing: TwapProvider = { getTwap: () => Promise.reject(new QuoteError("QUOTE_UNAVAILABLE", "rpc down")) };
+    const result = await analyze(request(), deps({ twap: failing }));
+    expect(result.decision).toMatchObject({ decision: "NO_TRADE", reasonCodes: ["COST_VETO"] });
+    expect(costOf(result)).toMatchObject({ vote: "NO", reasonCode: "QUOTE_UNAVAILABLE" });
+    expect(result.explanation.text).not.toContain("rpc down");
   });
 });

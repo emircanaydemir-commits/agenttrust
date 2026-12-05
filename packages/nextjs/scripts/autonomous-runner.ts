@@ -36,7 +36,7 @@ import { getServerEnv } from "~~/lib/env";
 import { getMarketDataProvider } from "~~/lib/market-data";
 import { nowUnixSeconds } from "~~/lib/time";
 import type { BuyParams } from "~~/lib/types";
-import { getQuoteProvider } from "~~/lib/uniswap";
+import { getQuoteProvider, getTwapProvider } from "~~/lib/uniswap";
 
 const LOCAL_CHAIN_ID = 31337;
 
@@ -155,6 +155,7 @@ async function main() {
       analyze(parseAnalyzeRequest(request, chainId), {
         marketData: getMarketDataProvider(),
         quotes: getQuoteProvider(),
+        twap: getTwapProvider() ?? undefined,
         chainId,
       }),
     async simulate(user, p) {

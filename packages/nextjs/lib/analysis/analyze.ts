@@ -20,13 +20,15 @@ import type {
   ReasonCode,
 } from "~~/lib/types";
 import type { QuoteProvider } from "~~/lib/uniswap/quote";
+import type { PoolTwap, TwapProvider } from "~~/lib/uniswap/twap";
 
 /**
  * POST /api/analyze flow (ARCHITECTURE.md 7.1).
  *
  * 1. Validate input (400 only for invalid input).
  * 2. requestId is kept on re-analysis, otherwise generated; analysisId is new every call.
- * 3. Market data and quote are fetched in parallel. Failures become data issues, never errors.
+ * 3. Market data, the quote and (when configured) the pool's average price are fetched in parallel.
+ *    Failures become data issues, never errors. A failed average price makes the Cost agent vote NO.
  * 4. The three agents run (pure functions).
  * 5. engine.decide is the ONLY place the decision is made; any data issue -> NO_TRADE.
  * 6. buyParams + minOuts only when PROPOSED.
@@ -115,6 +117,8 @@ export function quoteIssue(
 export interface AnalyzeDeps {
   marketData: MarketDataProvider;
   quotes: QuoteProvider;
+  /** Uniswap pool average price for the Cost agent. Omitted on the local mock chain (no pool there). */
+  twap?: TwapProvider;
   /** Chain the quotes and TradeVault live on (31337 with USE_MOCKS). */
   chainId: number;
   now?: () => number;
@@ -142,9 +146,10 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   const analysisId = (deps.newAnalysisId ?? newAnalysisId)();
 
   // 3. Parallel fetch; errors become data issues.
-  const [marketRes, quoteRes] = await Promise.all([
+  const [marketRes, quoteRes, twapRes] = await Promise.all([
     settle<MarketSnapshot>(deps.marketData.getSnapshot(), "MARKET_DATA_UNAVAILABLE"),
     settle<Quote>(deps.quotes.getQuote(BigInt(conditions.amountInUsdc6)), "QUOTE_UNAVAILABLE"),
+    deps.twap ? settle<PoolTwap>(deps.twap.getTwap(), "QUOTE_UNAVAILABLE") : undefined,
   ]);
   // Read the clock AFTER fetching: the quote is stamped when it arrives, and a decision time
   // earlier than the quote's own timestamp would wrongly flag it as INVALID_DATA.
@@ -156,7 +161,8 @@ export async function analyze(request: AnalyzeRequest, deps: AnalyzeDeps): Promi
   const agents: AgentResult[] = [
     market(snapshot, now),
     risk(snapshot, conditions.riskProfile, now),
-    cost(quote, conditions, now),
+    // undefined = check not configured; null = requested but unreadable (Cost votes NO).
+    cost(quote, conditions, now, twapRes ? twapRes.value : undefined),
   ];
 
   // 5. Data issues are collected here; only the engine decides.
