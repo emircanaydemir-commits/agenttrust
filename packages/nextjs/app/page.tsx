@@ -5,6 +5,7 @@ import { isAddress, zeroAddress } from "viem";
 import { sepolia } from "viem/chains";
 import { useAccount } from "wagmi";
 import { AgentCard } from "~~/components/agenttrust/AgentCard";
+import { AgentIcon } from "~~/components/agenttrust/AgentIcon";
 import { ConditionsForm } from "~~/components/agenttrust/ConditionsForm";
 import { DecisionPanel } from "~~/components/agenttrust/DecisionPanel";
 import { PricePanel } from "~~/components/agenttrust/PricePanel";
@@ -124,11 +125,10 @@ const Home = () => {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:px-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 sm:px-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight">AgentTrust</h1>
-          <p className="mt-2 text-base-content/70">{sourceLine(source, server, serverError)}</p>
+          <p className="m-0 text-sm text-base-content/70">{sourceLine(source, server, serverError)}</p>
         </div>
         <label className="form-control gap-1">
           <span className="text-sm font-medium">Data source</span>
@@ -170,8 +170,6 @@ const Home = () => {
         })}
       </ol>
 
-      <ConditionsForm initial={defaultConditions} onAnalyze={next => void analyze(next)} busy={loading} />
-
       {notice && (
         <div role="alert" className="alert alert-info">
           <span>{notice}</span>
@@ -190,36 +188,55 @@ const Home = () => {
         </div>
       )}
 
-      {result ? (
-        <div className={`flex flex-col gap-5 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-          <PricePanel market={result.market} quote={result.quote} />
-          <section className="grid gap-4 md:grid-cols-3" aria-label="Agent votes">
+      <div
+        className={`grid gap-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] ${loading ? "opacity-80" : ""}`}
+        aria-busy={loading}
+      >
+        <PricePanel result={result} loading={loading} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <ConditionsForm initial={defaultConditions} onAnalyze={next => void analyze(next)} busy={loading} />
+          {result && (
+            <>
+              <DecisionPanel
+                result={result}
+                acknowledged={acknowledged}
+                onAcknowledge={acknowledge}
+                onContinue={() => setContinued(true)}
+              />
+              {continued && (
+                <TradeActions
+                  analysis={result}
+                  flow={flow}
+                  analyzedFor={resolveTradeAnalyzedFor(source, analyzedFor, simulated)}
+                  expectedChainId={expectedChainId}
+                  onReanalyze={reanalyze}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {result && (
+        <section
+          className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5"
+          aria-labelledby="manual-agent-votes"
+        >
+          <div className="mb-4 flex items-center gap-3">
+            <span className="rounded-xl bg-secondary p-2 text-secondary-content">
+              <AgentIcon className="size-6" />
+            </span>
+            <div>
+              <h2 id="manual-agent-votes" className="m-0 text-xl font-bold">
+                Agent votes
+              </h2>
+              <p className="m-0 mt-1 text-sm text-base-content/70">Market, Risk and Cost agents</p>
+            </div>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
             {result.agents.map(agent => (
               <AgentCard key={agent.agent} result={agent} />
             ))}
-          </section>
-          <DecisionPanel
-            result={result}
-            acknowledged={acknowledged}
-            onAcknowledge={acknowledge}
-            onContinue={() => setContinued(true)}
-          />
-          {continued && (
-            <TradeActions
-              analysis={result}
-              flow={flow}
-              analyzedFor={resolveTradeAnalyzedFor(source, analyzedFor, simulated)}
-              expectedChainId={expectedChainId}
-              onReanalyze={reanalyze}
-            />
-          )}
-        </div>
-      ) : (
-        <section className="card border border-dashed border-base-300 bg-base-100" aria-live="polite">
-          <div className="card-body p-5 text-base-content/70">
-            {loading
-              ? "Fetching market data and a Uniswap quote…"
-              : "Set your conditions and press Analyze to see the agents' votes and the decision."}
           </div>
         </section>
       )}

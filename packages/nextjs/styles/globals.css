@@ -13,27 +13,23 @@
     dark --prefersdark;
 }
 
-/*
-  AgentTrust palette, taken from the logo (public/agenttrust.svg): deep purple #24126b (brand) and
-  teal #0bb89d (approve / accent). Every text pair is WCAG AA (4.5:1) or better; see
-  __tests__/theme-contrast.test.ts. Change colours here only, never per component.
-*/
+/* AgentTrust blue palette. Contrast is verified in theme-contrast.test.ts. */
 @plugin "daisyui/theme" {
   name: "light";
 
-  --color-primary: #24126b;
+  --color-primary: #245fc8;
   --color-primary-content: #ffffff;
-  --color-secondary: #e7e2fb;
-  --color-secondary-content: #24126b;
+  --color-secondary: #e8f0fe;
+  --color-secondary-content: #183e83;
   --color-accent: #0bb89d;
   --color-accent-content: #0f1020;
   --color-neutral: #1a1830;
   --color-neutral-content: #f6f6fb;
   --color-base-100: #ffffff;
-  --color-base-200: #f6f6fb;
-  --color-base-300: #dcd9ec;
-  --color-base-content: #1a1830;
-  --color-field-border: #76738e;
+  --color-base-200: #f3f6fb;
+  --color-base-300: #e2e8f0;
+  --color-base-content: #0f1b33;
+  --color-field-border: #77839a;
   --color-info: #1f63a8;
   --color-info-content: #ffffff;
   --color-success: #087a67;
@@ -44,28 +40,35 @@
   --color-error-content: #ffffff;
 
   --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
+  --radius-box: 1rem;
   --radius-selector: 0.5rem;
 
   --tt-tailw: 6px;
+
+  --color-vote-yes: #e5f4eb;
+  --color-vote-yes-content: #17613b;
+  --color-vote-no: #fce8eb;
+  --color-vote-no-content: #912633;
+  --color-vote-abstain: #fff0d2;
+  --color-vote-abstain-content: #754805;
 }
 
 @plugin "daisyui/theme" {
   name: "dark";
 
-  --color-primary: #0bb89d;
-  --color-primary-content: #0f1020;
-  --color-secondary: #3b2f7a;
-  --color-secondary-content: #f4f5fb;
+  --color-primary: #78a5fb;
+  --color-primary-content: #0b1832;
+  --color-secondary: #172b50;
+  --color-secondary-content: #c6d7ff;
   --color-accent: #a99bff;
   --color-accent-content: #0f1020;
   --color-neutral: #3a3d68;
   --color-neutral-content: #f4f5fb;
-  --color-base-100: #1e2038;
-  --color-base-200: #13142a;
-  --color-base-300: #3a3d68;
-  --color-base-content: #f4f5fb;
-  --color-field-border: #7d80a8;
+  --color-base-100: #131c2e;
+  --color-base-200: #0b1220;
+  --color-base-300: #24304a;
+  --color-base-content: #edf3ff;
+  --color-field-border: #647798;
   --color-info: #6cb6ff;
   --color-info-content: #0f1020;
   --color-success: #2fd4a3;
@@ -76,11 +79,18 @@
   --color-error-content: #1a1830;
 
   --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
+  --radius-box: 1rem;
   --radius-selector: 0.5rem;
 
   --tt-tailw: 6px;
   --tt-bg: var(--color-neutral);
+
+  --color-vote-yes: #17362f;
+  --color-vote-yes-content: #9de4bc;
+  --color-vote-no: #402532;
+  --color-vote-no-content: #ffc2cb;
+  --color-vote-abstain: #3c321e;
+  --color-vote-abstain-content: #ffd989;
 }
 
 /*
@@ -136,7 +146,7 @@
   border-color: var(--color-field-border);
 }
 
-/* Keyboard focus stays visible in both themes (purple on light, teal on dark). */
+/* Keyboard focus stays visible in both themes. */
 a:focus-visible,
 button:focus-visible,
 .btn:focus-visible,
