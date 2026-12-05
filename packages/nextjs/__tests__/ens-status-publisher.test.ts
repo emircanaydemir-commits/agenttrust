@@ -1,4 +1,4 @@
-import { type Address, type Hex, decodeFunctionData, getAddress, zeroAddress } from "viem";
+import { type Address, type Hex, decodeFunctionData, getAddress, padHex, zeroAddress } from "viem";
 import { describe, expect, it, vi } from "vitest";
 import {
   AGENT_STATUS_TEXT_KEY,
@@ -156,37 +156,74 @@ describe("publishAgentStatus", () => {
   });
 });
 
+const USER = "0x1CBA7da7EF26fA520D78f769241A884D9a90666a" as Address;
+const OTHER_USER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as Address;
+const OTHER_AGENT = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as Address;
+
 describe("verifyReportedTradeOnChain", () => {
-  it("returns matches when the receipt succeeded and emitted TradeVault.SwapExecuted", async () => {
+  const userTopic = padHex(USER as Hex, { size: 32 });
+  const otherUserTopic = padHex(OTHER_USER as Hex, { size: 32 });
+
+  it("returns matches when the receipt succeeded, was sent by the agent, and emitted TradeVault.SwapExecuted for the user", async () => {
     const client = {
       getTransactionReceipt: vi.fn().mockResolvedValue({
         status: "success" as const,
-        logs: [{ address: VAULT.toLowerCase() as Address, topics: [SWAP_EXECUTED_TOPIC as Hex] }],
+        from: AGENT.toLowerCase() as Address,
+        logs: [{ address: VAULT.toLowerCase() as Address, topics: [SWAP_EXECUTED_TOPIC as Hex, userTopic] }],
       }),
     };
-    expect(await verifyReportedTradeOnChain(client, TRADE_TX, VAULT)).toBe("matches");
+    expect(await verifyReportedTradeOnChain(client, TRADE_TX, VAULT, { agentAddress: AGENT })).toBe("matches");
+    expect(await verifyReportedTradeOnChain(client, TRADE_TX, VAULT, { agentAddress: AGENT, userAddress: USER })).toBe(
+      "matches",
+    );
+  });
+
+  it("returns not_found for a foreign TradeVault swap sent by a different agent or for a different user", async () => {
+    const foreignAgent = {
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        status: "success" as const,
+        from: OTHER_AGENT,
+        logs: [{ address: VAULT, topics: [SWAP_EXECUTED_TOPIC as Hex, userTopic] }],
+      }),
+    };
+    expect(
+      await verifyReportedTradeOnChain(foreignAgent, TRADE_TX, VAULT, { agentAddress: AGENT, userAddress: USER }),
+    ).toBe("not_found");
+
+    const foreignUser = {
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        status: "success" as const,
+        from: AGENT,
+        logs: [{ address: VAULT, topics: [SWAP_EXECUTED_TOPIC as Hex, otherUserTopic] }],
+      }),
+    };
+    expect(
+      await verifyReportedTradeOnChain(foreignUser, TRADE_TX, VAULT, { agentAddress: AGENT, userAddress: USER }),
+    ).toBe("not_found");
   });
 
   it("returns not_found when receipt reverted, came from another contract, or fails to load", async () => {
     const reverted = {
       getTransactionReceipt: vi.fn().mockResolvedValue({
         status: "reverted" as const,
-        logs: [{ address: VAULT, topics: [SWAP_EXECUTED_TOPIC as Hex] }],
+        from: AGENT,
+        logs: [{ address: VAULT, topics: [SWAP_EXECUTED_TOPIC as Hex, userTopic] }],
       }),
     };
-    expect(await verifyReportedTradeOnChain(reverted, TRADE_TX, VAULT)).toBe("not_found");
+    expect(await verifyReportedTradeOnChain(reverted, TRADE_TX, VAULT, { agentAddress: AGENT })).toBe("not_found");
 
     const wrongContract = {
       getTransactionReceipt: vi.fn().mockResolvedValue({
         status: "success" as const,
-        logs: [{ address: AGENT, topics: [SWAP_EXECUTED_TOPIC as Hex] }],
+        from: AGENT,
+        logs: [{ address: AGENT, topics: [SWAP_EXECUTED_TOPIC as Hex, userTopic] }],
       }),
     };
-    expect(await verifyReportedTradeOnChain(wrongContract, TRADE_TX, VAULT)).toBe("not_found");
+    expect(await verifyReportedTradeOnChain(wrongContract, TRADE_TX, VAULT, { agentAddress: AGENT })).toBe("not_found");
 
     const missing = {
       getTransactionReceipt: vi.fn().mockRejectedValue(new Error("tx not found")),
     };
-    expect(await verifyReportedTradeOnChain(missing, TRADE_TX, VAULT)).toBe("not_found");
+    expect(await verifyReportedTradeOnChain(missing, TRADE_TX, VAULT, { agentAddress: AGENT })).toBe("not_found");
   });
 });

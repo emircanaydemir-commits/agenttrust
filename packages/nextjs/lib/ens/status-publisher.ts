@@ -5,6 +5,7 @@ import {
   getAddress,
   isAddress,
   keccak256,
+  padHex,
   parseAbi,
   toHex,
   zeroAddress,
@@ -208,32 +209,52 @@ export async function publishAgentStatus(params: {
 export interface ReceiptReadClient {
   getTransactionReceipt: (args: { hash: `0x${string}` }) => Promise<{
     status: "success" | "reverted";
+    from: Address;
     logs: ReadonlyArray<{ address: Address; topics: readonly Hex[] }>;
   }>;
 }
 
 export type ReportedTradeMatchStatus = "matches" | "not_found";
 
+export interface VerifyReportedTradeExpected {
+  /** Required: the policy agent address that must have sent `executeBuyFor` (`receipt.from`). */
+  agentAddress: Address;
+  /** Optional: when a wallet is connected, also require indexed `SwapExecuted.user` (`topics[1]`) to match. */
+  userAddress?: Address;
+}
+
 /**
  * Verifies whether a tx hash reported by the agent in `agenttrust.status` is a successful
- * transaction that emitted `TradeVault.SwapExecuted` on the expected TradeVault contract.
+ * transaction submitted by `expected.agentAddress` that emitted `TradeVault.SwapExecuted`
+ * on `vaultAddress` (and for `expected.userAddress` when provided).
  */
 export async function verifyReportedTradeOnChain(
   client: ReceiptReadClient,
   txHash: `0x${string}`,
   vaultAddress: Address,
+  expected: VerifyReportedTradeExpected,
 ): Promise<ReportedTradeMatchStatus> {
   if (!isAddress(vaultAddress) || getAddress(vaultAddress) === zeroAddress) return "not_found";
+  if (!isAddress(expected.agentAddress) || getAddress(expected.agentAddress) === zeroAddress) return "not_found";
+
+  const expectedUserTopic =
+    expected.userAddress && isAddress(expected.userAddress) && getAddress(expected.userAddress) !== zeroAddress
+      ? padHex(getAddress(expected.userAddress) as Hex, { size: 32 }).toLowerCase()
+      : null;
+
   try {
     const receipt = await client.getTransactionReceipt({ hash: txHash });
     if (receipt.status !== "success") return "not_found";
+    if (!isAddress(receipt.from) || getAddress(receipt.from) !== getAddress(expected.agentAddress)) {
+      return "not_found";
+    }
     const expectedVault = getAddress(vaultAddress);
-    const found = receipt.logs.some(
-      log =>
-        isAddress(log.address) &&
-        getAddress(log.address) === expectedVault &&
-        log.topics[0]?.toLowerCase() === SWAP_EXECUTED_TOPIC.toLowerCase(),
-    );
+    const found = receipt.logs.some(log => {
+      if (!isAddress(log.address) || getAddress(log.address) !== expectedVault) return false;
+      if (log.topics[0]?.toLowerCase() !== SWAP_EXECUTED_TOPIC.toLowerCase()) return false;
+      if (expectedUserTopic && log.topics[1]?.toLowerCase() !== expectedUserTopic) return false;
+      return true;
+    });
     return found ? "matches" : "not_found";
   } catch {
     return "not_found";

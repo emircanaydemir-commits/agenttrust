@@ -288,7 +288,12 @@ export default function AutonomousPage() {
         </section>
       )}
       <RunnerStatus candidateEnsName={candidateEnsName} />
-      <AgentIdentityCard ensName={activeEnsName} verificationStatus={activeVerificationStatus} />
+      <AgentIdentityCard
+        ensName={activeEnsName}
+        verificationStatus={activeVerificationStatus}
+        agentAddress={configured && policy ? policy[0] : null}
+        userAddress={address}
+      />
       <GuardrailTest />
       <p className="m-0 text-sm" role="note">
         Manual USDC approvals share this allowance and can change the autonomous budget.

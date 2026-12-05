@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatUnits } from "viem";
+import { type Address, formatUnits } from "viem";
 import { sepolia } from "viem/chains";
 import { verificationBadgeInfo } from "~~/components/agenttrust/autonomous/AgentIdentityBadge";
 import { useAgentProfile } from "~~/components/agenttrust/autonomous/useAgentEnsIdentity";
@@ -18,52 +18,62 @@ function sepoliaTxUrl(txHash: `0x${string}`): string {
 /**
  * Displays ENSIP-26 profile metadata (`agent-context`, `agent-endpoint[web]`), Sepolia ENS App
  * link, and the agent's self-reported `agenttrust.status` verified against on-chain SwapExecuted
- * logs. Never renders when no real ENS data exists (no sample data).
+ * logs for the policy agent (and connected user when known). Never renders when no real ENS data exists.
  */
 export function AgentIdentityCard({
   ensName,
   verificationStatus,
+  agentAddress,
+  userAddress,
 }: {
   ensName: string | null | undefined;
   verificationStatus?: AgentIdentityStatus | null;
+  agentAddress?: Address | null;
+  userAddress?: Address;
 }) {
   const sepoliaClient = useSepoliaEnsClient();
   const { profile } = useAgentProfile(ensName);
   const reportedTx = profile?.status?.lastTx ?? null;
   const sepoliaVault = contracts?.[sepolia.id]?.TradeVault?.address;
+  const canVerifyTrade = Boolean(reportedTx && sepoliaVault && agentAddress && verificationStatus === "verified");
+  const verifyKey = canVerifyTrade ? `${reportedTx}:${agentAddress}:${userAddress ?? ""}` : null;
 
   const [matchState, setMatchState] = useState<{
-    txHash: `0x${string}` | null;
+    key: string | null;
     status: ReportedTradeMatchStatus | "checking";
-  }>({ txHash: null, status: "checking" });
+  }>({ key: null, status: "checking" });
 
   useEffect(() => {
-    if (!reportedTx || !sepoliaVault) {
-      setMatchState({ txHash: null, status: "checking" });
+    if (!verifyKey || !reportedTx || !sepoliaVault || !agentAddress) {
+      setMatchState({ key: null, status: "checking" });
       return;
     }
 
     let cancelled = false;
-    setMatchState({ txHash: reportedTx, status: "checking" });
+    setMatchState({ key: verifyKey, status: "checking" });
 
-    void verifyReportedTradeOnChain(sepoliaClient, reportedTx, sepoliaVault).then(result => {
+    void verifyReportedTradeOnChain(sepoliaClient, reportedTx, sepoliaVault, {
+      agentAddress,
+      userAddress,
+    }).then(result => {
       if (!cancelled) {
-        setMatchState({ txHash: reportedTx, status: result });
+        setMatchState({ key: verifyKey, status: result });
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [reportedTx, sepoliaClient, sepoliaVault]);
+  }, [agentAddress, reportedTx, sepoliaClient, sepoliaVault, userAddress, verifyKey]);
 
   if (!profile || !hasAgentProfileData(profile)) {
     return null;
   }
 
-  const badge = verificationStatus ? verificationBadgeInfo(verificationStatus) : null;
-  const currentMatch =
-    reportedTx && matchState.txHash === reportedTx ? matchState.status : reportedTx ? "checking" : null;
+  const badge = verificationStatus
+    ? verificationBadgeInfo(verificationStatus)
+    : { label: "Not verified", className: "badge-ghost" };
+  const currentMatch = verifyKey && matchState.key === verifyKey ? matchState.status : verifyKey ? "checking" : null;
 
   return (
     <section aria-label="Agent identity" className="card border border-base-300 bg-base-100">
@@ -72,7 +82,7 @@ export function AgentIdentityCard({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="card-title">Agent identity</h2>
             <span className="font-mono text-sm text-base-content/80">{profile.name}</span>
-            {badge && <span className={`badge badge-sm ${badge.className}`}>{badge.label}</span>}
+            <span className={`badge badge-sm ${badge.className}`}>{badge.label}</span>
           </div>
           <a href={profile.ensAppUrl} target="_blank" rel="noopener noreferrer" className="link text-xs">
             View on Sepolia ENS App
