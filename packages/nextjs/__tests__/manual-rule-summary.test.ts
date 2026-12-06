@@ -138,6 +138,19 @@ describe("ruleSummary", () => {
     expect(blockedBySentence(rows)).toBeNull();
   });
 
+  it("market NO next to a Risk veto: the NO_TRADE is blocked by Risk only, Market stays a warning", () => {
+    const rows = ruleSummary(
+      agents({
+        market: { vote: "NO", metrics: { change24hBps: -706, limitBps: 500 } },
+        risk: { vote: "NO", reasonCode: "RISK_VETO", metrics: { range24hBps: "1340", limitBps: 1000 } },
+      }),
+      "NO_TRADE",
+    );
+    expect(rows[0]).toMatchObject({ label: "24h change", status: "warning" });
+    expect(rows[1]).toMatchObject({ label: "24h range (risk)", status: "blocked" });
+    expect(blockedBySentence(rows)).toBe("Blocked by: 24h range (risk).");
+  });
+
   it("market NO in a PROPOSED (manual) decision is a warning, not a block", () => {
     const rows = ruleSummary(
       agents({ market: { vote: "NO", metrics: { change24hBps: -1430, limitBps: 500 } } }),
