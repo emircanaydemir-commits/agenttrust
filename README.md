@@ -258,6 +258,19 @@ block 12279234) and then wrote `agenttrust.status` from the agent wallet
 ([setText tx](https://sepolia.etherscan.io/tx/0x2e3cc5cc7e9c3537b88f842da5d90de068efbcfd11c5974b92d57a7b566d1bc2),
 block 12279235). The record's `lastTx` is that swap. We have seen this once.
 
+![Agent identity card on the live site, showing the last trade the agent reported in its ENS record](docs/screenshots/ens-agent-status.png)
+
+Taken from the live site on Dec 6, without a wallet connected. Check it yourself:
+
+- **The record:** open [`agent.agenttrust-demo.eth` on the Sepolia ENS app](https://sepolia.app.ens.domains/agent.agenttrust-demo.eth)
+  and read the `agenttrust.status` text record.
+- **Who wrote it:** the [setText tx](https://sepolia.etherscan.io/tx/0x2e3cc5cc7e9c3537b88f842da5d90de068efbcfd11c5974b92d57a7b566d1bc2)
+  is sent by the agent wallet `0x58aAb78686218ab0Df43DC5D9F6eF9428d2822D5`, not by the name's owner.
+- **What it points to:** the record's `lastTx` is the
+  [swap tx](https://sepolia.etherscan.io/tx/0x18aae94e4c80611a93900540926e6be19f652ce5fa195aa8f159c7af3b067d27),
+  a `TradeVault.executeBuyFor` call from the same wallet.
+- **In the app:** the card above is on <https://agenttrust-psi.vercel.app/autonomous>.
+
 ## Known limitations
 
 Found in our own security review on Dec 5. The deployed TradeVault on Sepolia stays as it is for the
