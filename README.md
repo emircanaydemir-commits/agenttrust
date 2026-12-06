@@ -20,6 +20,42 @@ initial visual concepts for the landing page.
 > The first commit is the unmodified template; everything after it is our work.
 > Original template README: [docs/SCAFFOLD_ETH_README.md](docs/SCAFFOLD_ETH_README.md).
 
+## Screenshots
+
+All screenshots show live Sepolia data from 6 December 2026. Nothing in them is simulated.
+
+**Landing page**
+
+![Landing page: three agents review every trade](docs/screenshots/landing.png)
+
+**Manual: proposed.** All three agents said yes: ETH had moved 4.99% in 24 hours, inside the Market limit,
+and the 24-hour range fit the high risk profile.
+
+![Manual analysis ending in PROPOSED with three yes votes](docs/screenshots/manual-proposed.png)
+
+**Manual: proposed with a Market warning.** Earlier the same day ETH had moved 7.06%, so the Market agent said no.
+Risk and Cost approved, and the user must acknowledge the warning before signing.
+
+![Manual analysis ending in PROPOSED with a Market warning](docs/screenshots/manual-proposed-market-warning.png)
+
+**Manual: no trade.** Same market, medium risk profile. The 24-hour range was above the profile limit, so
+the Risk agent vetoed the trade. The rule check lists what passed and what blocked.
+
+![Manual analysis ending in NO TRADE](docs/screenshots/manual-no-trade.png)
+
+**Autonomous: on-chain policy for an ENS-verified agent**
+
+![Autonomous policy with a verified ENS agent](docs/screenshots/autonomous-policy-ens.png)
+
+**Test my guardrails.** The page simulates rule-breaking trades against the user's own TradeVault policy.
+The daily-limit case is skipped when it cannot be tested without also breaking the per-trade limit.
+
+<img src="docs/screenshots/guardrail-test.png" alt="Guardrail test: four blocked, one skipped, one allowed" width="460" />
+
+**Activity log.** Two rounds the agent refused, and one swap that TradeVault executed.
+
+![Autonomous activity log with refused rounds and a confirmed swap](docs/screenshots/activity-log.png)
+
 ## How it works
 
 1. The user sets a USDC amount, maximum buy price, risk profile, and slippage limit. The interface shows the CoinGecko market price separately from the Sepolia pool quote.
