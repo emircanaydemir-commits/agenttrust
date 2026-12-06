@@ -28,7 +28,12 @@ All screenshots show live Sepolia data from 6 December 2026. Nothing in them is 
 
 ![Landing page: three agents review every trade](docs/screenshots/landing.png)
 
-**Manual: proposed with a Market warning.** ETH had moved 7.06% in 24 hours, so the Market agent said no.
+**Manual: proposed.** All three agents said yes: ETH had moved 4.99% in 24 hours, inside the Market limit,
+and the 24-hour range fit the high risk profile.
+
+![Manual analysis ending in PROPOSED with three yes votes](docs/screenshots/manual-proposed.png)
+
+**Manual: proposed with a Market warning.** Earlier the same day ETH had moved 7.06%, so the Market agent said no.
 Risk and Cost approved, and the user must acknowledge the warning before signing.
 
 ![Manual analysis ending in PROPOSED with a Market warning](docs/screenshots/manual-proposed-market-warning.png)
